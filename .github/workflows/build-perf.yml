@@ -76,7 +76,7 @@ jobs:
               T2=$(date +%s%3N)
               cmake --build /root/QGIS/build-cold > /root/QGIS/results/build.log 2>&1
               T3=$(date +%s%3N); echo "build_ms $((T3-T2))" >> /root/QGIS/results/timings.txt
-              ccache -s | tail -8 > /root/QGIS/results/ccache_stats.txt
+              ccache -s > /root/QGIS/results/ccache_stats.txt
               cp /root/QGIS/build-cold/.ninja_log /root/QGIS/results/ninja_log.txt
               echo "== toolchain ==" && gcc --version | head -1
             ' || {
@@ -164,6 +164,7 @@ jobs:
               ccache --set-config sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime
               ccache --set-config hash_dir=false
               ccache --set-config compiler_check=content
+              ccache -z
               for i in 1 2; do
                 rm -rf /root/QGIS/build-warm
                 T0=$(date +%s%3N)
@@ -176,7 +177,7 @@ jobs:
                 echo "warm_build_ms_$i $((T2-T1))" >> /root/QGIS/results/timings.txt
                 if [ $i -eq 1 ]; then cp /root/QGIS/build-warm/.ninja_log /root/QGIS/results/ninja_log_warm.txt; fi
               done
-              ccache -s | tail -8 > /root/QGIS/results/ccache_stats.txt
+              ccache -s > /root/QGIS/results/ccache_stats.txt
             ' || { echo "BUILD_FAILED"; grep -aiE "error:|Error|killed" results/build_warm_1.log 2>/dev/null | tail -6 || true; exit 1; }
           WALL=$(awk '/^warm_build_ms_1/{print $2}' results/timings.txt)
           python3 scripts/build-perf/analyze_ninja_log.py --mode parallel --log results/ninja_log_warm.txt \
@@ -228,6 +229,7 @@ jobs:
               ccache --set-config compiler_check=content
               cmake -S /root/QGIS -B /root/QGIS/build-incr $BASE_FLAGS > /root/QGIS/results/configure.log 2>&1
               cmake --build /root/QGIS/build-incr > /root/QGIS/results/baseline.log 2>&1
+              ccache -z
               for TU in src/app/qgisapp.cpp src/app/qgswelcomescreen.cpp src/app/qgsattributetabledialog.cpp; do
                 echo "// build-perf probe $(date +%s)" >> /root/QGIS/$TU
                 T0=$(date +%s%3N)
@@ -236,7 +238,7 @@ jobs:
                 echo "incr_$(basename $TU)_ms $((T1-T0))" >> /root/QGIS/results/timings.txt
                 git -C /root/QGIS checkout -q $TU
               done
-              ccache -s | tail -4 > /root/QGIS/results/ccache_stats.txt
+              ccache -s > /root/QGIS/results/ccache_stats.txt
             ' || { echo "BUILD_FAILED"; exit 1; }
           cat results/timings.txt
       - name: 📊 Summary
@@ -289,13 +291,14 @@ jobs:
               ccache --set-config compiler_check=content
               cmake -S /root/QGIS -B /root/QGIS/build-dep $BASE_FLAGS > /root/QGIS/results/configure.log 2>&1
               cmake --build /root/QGIS/build-dep > /root/QGIS/results/baseline.log 2>&1
+              ccache -z
               echo "// build-perf probe $(date +%s)" >> /root/QGIS/src/core/qgis.h
               T0=$(date +%s%3N)
               cmake --build /root/QGIS/build-dep > /root/QGIS/results/build_dep.log 2>&1
               T1=$(date +%s%3N)
               echo "dep_total_ms $((T1-T0))" >> /root/QGIS/results/timings.txt
               cp /root/QGIS/build-dep/.ninja_log /root/QGIS/results/ninja_log_dep.txt
-              ccache -s | tail -4 > /root/QGIS/results/ccache_stats.txt
+              ccache -s > /root/QGIS/results/ccache_stats.txt
             ' || { echo "BUILD_FAILED"; grep -aiE "error:|killed" results/build_dep.log 2>/dev/null | tail -6 || true; exit 1; }
           WALL=$(awk '/^dep_total_ms/{print $2}' results/timings.txt)
           python3 scripts/build-perf/analyze_ninja_log.py --mode parallel --log results/ninja_log_dep.txt \
@@ -414,15 +417,17 @@ jobs:
               cmake -S /root/QGIS -B /root/QGIS/build-link $BASE_FLAGS > /root/QGIS/results/configure.log 2>&1
               cmake --build /root/QGIS/build-link > /root/QGIS/results/baseline.log 2>&1
               find /root/QGIS/build-link -name "*.o" -delete
+              ccache -z
               T0=$(date +%s%3N)
               cmake --build /root/QGIS/build-link > /root/QGIS/results/link_default.log 2>&1
               T1=$(date +%s%3N); echo "link_bfd_ms $((T1-T0))" >> /root/QGIS/results/timings.txt
+              ccache -s > /root/QGIS/results/ccache_stats_bfd.txt
               cmake -S /root/QGIS -B /root/QGIS/build-link $BASE_FLAGS -DUSE_ALTERNATE_LINKER=mold > /root/QGIS/results/configure_mold.log 2>&1 \
                 || echo "mold_configure_failed" >> /root/QGIS/results/timings.txt
               if ! grep -q mold_configure_failed /root/QGIS/results/timings.txt; then
                 T2=$(date +%s%3N)
                 cmake --build /root/QGIS/build-link > /root/QGIS/results/link_mold.log 2>&1 \
-                  && { T3=$(date +%s%3N); echo "link_mold_ms $((T3-T2))" >> /root/QGIS/results/timings.txt; } \
+                  && { T3=$(date +%s%3N); echo "link_mold_ms $((T3-T2))" >> /root/QGIS/results/timings.txt; ccache -s > /root/QGIS/results/ccache_stats_mold.txt; } \
                   || { echo "mold_link_failed" >> /root/QGIS/results/timings.txt; grep -aiE "error" /root/QGIS/results/link_mold.log | tail -4; }
               fi
             ' || { echo "BUILD_FAILED"; exit 1; }

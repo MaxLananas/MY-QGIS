@@ -16,6 +16,7 @@ the verdict logic end-to-end.
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -32,6 +33,32 @@ def read_timings(scen_dir: Path) -> dict:
                 out[parts[0]] = int(parts[1])
             except ValueError:
                 out[parts[0]] = parts[1]
+    return out
+
+
+def read_ccache(scen_dir: Path) -> dict:
+    """Parse `ccache -s` output saved as ccache_stats.txt.
+
+    ccache v4 format (relevant lines):
+      Cacheable calls:       1685 / 1700 (99.12%)
+        Hits:                1680 / 1685 (99.70%)
+        Misses:                 5
+      Cache size (GB):        4.2
+    """
+    out = {}
+    p = scen_dir / "ccache_stats.txt"
+    if not p.exists():
+        return out
+    text = p.read_text(errors="replace")
+    m = re.search(r"Hits:\s*(\d+)\s*/\s*(\d+)\s*\(([\d.]+)%\)", text)
+    if m:
+        out["hits"] = int(m.group(1))
+        out["cacheable"] = int(m.group(2))
+        out["hit_rate_pct"] = float(m.group(3))
+        out["misses"] = out["cacheable"] - out["hits"]
+    m2 = re.search(r"Cache size \(GB\):\s*([\d.]+)", text)
+    if m2:
+        out["cache_gb"] = float(m2.group(1))
     return out
 
 
@@ -76,16 +103,45 @@ def build_verdict(art_root: Path) -> str:
         )
     lines.append("")
 
+    # ccache verification: a restored cache is only "efficient" if the hit
+    # rate proves the objects were actually reused (user requirement P1)
+    lines.append(
+        "### ccache verification (per-scenario, stats zeroed before each timed build)"
+    )
+    lines.append("")
+    lines.append(
+        "| Scenario | Cacheable | Hits (reused) | Misses (recompiled) | Hit rate | Cache size |"
+    )
+    lines.append("|---|---|---|---|---|---|")
+    for scen, label in (
+        ("s1-cold", "S1 cold"),
+        ("s2-warm", "S2 warm"),
+        ("s3-incremental", "S3 incr"),
+        ("s4-dependency", "S4 header"),
+        ("linker-ab", "Linker A/B"),
+        ("s0-serial", "S0 serial"),
+    ):
+        st = read_ccache(art_root / f"results-{scen}")
+        if st:
+            lines.append(
+                f"| {label} | {st['cacheable']} | {st['hits']} | {st['misses']} | "
+                f"{st['hit_rate_pct']}% | {st.get('cache_gb', '?')} GB |"
+            )
+        else:
+            lines.append(f"| {label} | (not captured) | — | — | — | — |")
+    lines.append("")
+
     try:
         na = json.loads(
             (art_root / "results-s1-cold" / "ninja_analysis.json").read_text()
         )
         busy = na.get("busy_ms", 0)
+        max_edge = na.get("max_ms", 0)
         lines.append(
             f"**Cold build busy core-seconds: {busy / 1000:.0f}** (sum over all ninja edges)."
         )
         lines.append("Wall-time floor = busy / cores, ignoring serial gaps:")
-        for c in (4, 8, 16, 32):
+        for c in (4, 8, 16, 32, 64):
             lines.append(f"- {c} vCPU → ≥ {busy / 1000 / c / 60:.1f} min")
         if cb:
             lines.append(
@@ -93,8 +149,10 @@ def build_verdict(art_root: Path) -> str:
                 f"(efficiency busy/wall = {na.get('efficiency')})"
             )
         lines.append(
-            f"- Slowest single edge: {na.get('max_ms', 0)} ms; edges: {na.get('edges', 0)}"
+            f"- Critical-path lower bound (slowest single edge): {max_edge} ms — "
+            f"no core count beats the serial chain inside it."
         )
+        lines.append(f"- Edges total: {na.get('edges', 0)}")
         lines.append("")
     except (OSError, ValueError):
         lines.append("(cold ninja analysis unavailable)")
@@ -150,6 +208,12 @@ def selftest(tmp: Path) -> None:
     )
     mk("s4-dependency", [("dep_total_ms", 2_100_000)])
     mk("linker-ab", [("link_bfd_ms", 600_000), ("link_mold_ms", 240_000)])
+    tmp.joinpath("results-s2-warm", "ccache_stats.txt").write_text(
+        "Cacheable calls:  1685 / 1700 (99.12%)\n"
+        "  Hits:            1680 / 1685 (99.70%)\n"
+        "  Misses:             5\n"
+        "Cache size (GB):     4.2\n"
+    )
     d = tmp / "results-s1-cold"
     d.joinpath("ninja_analysis.json").write_text(
         json.dumps(
@@ -174,6 +238,11 @@ def selftest(tmp: Path) -> None:
     assert "MEETS** (best 88.0 s)" in v
     assert "unity_5.cpp" in v
     assert "32 vCPU → ≥ 0.9 min" in v  # 1_800_000 ms / 32 cores = 56 s
+    assert "64 vCPU → ≥ 0.5 min" in v
+    assert (
+        "| S2 warm | 1685 | 1680 | 5 | 99.7% | 4.2 GB |" in v
+    )  # P1 verification table
+    assert "Critical-path lower bound (slowest single edge): 42000 ms" in v
 
 
 def main(argv) -> int:
