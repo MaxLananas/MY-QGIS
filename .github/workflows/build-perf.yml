@@ -232,10 +232,23 @@ jobs:
               ccache -z
               for TU in src/app/qgisapp.cpp src/app/qgswelcomescreen.cpp src/app/qgsattributetabledialog.cpp; do
                 echo "// build-perf probe $(date +%s)" >> /root/QGIS/$TU
+                touch /root/QGIS/results/.probe_marker
                 T0=$(date +%s%3N)
                 cmake --build /root/QGIS/build-incr > /root/QGIS/results/incr_$(basename $TU).log 2>&1
                 T1=$(date +%s%3N)
                 echo "incr_$(basename $TU)_ms $((T1-T0))" >> /root/QGIS/results/timings.txt
+                # prove the incremental build did real, minimal work: record the
+                # total number of edges ninja executed, and verify the touched
+                # TU object was actually recompiled (an incremental timing
+                # without a verified rebuild proves nothing)
+                STEPS=$(tail -1 /root/QGIS/results/incr_$(basename $TU).log | grep -oE '\[[0-9]+/[0-9]+\]' | tail -1 | cut -d/ -f2 | tr -dc '0-9')
+                echo "incr_$(basename $TU)_steps ${STEPS:-unknown}" >> /root/QGIS/results/timings.txt
+                if find /root/QGIS/build-incr -name "$(basename $TU).o" -newer /root/QGIS/results/.probe_marker 2>/dev/null | grep -q .; then
+                  echo "incr_$(basename $TU)_rebuild_verified 1" >> /root/QGIS/results/timings.txt
+                else
+                  echo "incr_$(basename $TU)_rebuild_verified 0" >> /root/QGIS/results/timings.txt
+                  echo "::error::incremental build did NOT recompile the touched TU ($(basename $TU).o is older than the edit) — timing is invalid" >&2
+                fi
                 git -C /root/QGIS checkout -q $TU
               done
               ccache -s > /root/QGIS/results/ccache_stats.txt
@@ -293,10 +306,19 @@ jobs:
               cmake --build /root/QGIS/build-dep > /root/QGIS/results/baseline.log 2>&1
               ccache -z
               echo "// build-perf probe $(date +%s)" >> /root/QGIS/src/core/qgis.h
+              touch /root/QGIS/results/.probe_marker
               T0=$(date +%s%3N)
               cmake --build /root/QGIS/build-dep > /root/QGIS/results/build_dep.log 2>&1
               T1=$(date +%s%3N)
               echo "dep_total_ms $((T1-T0))" >> /root/QGIS/results/timings.txt
+              # prove the header-touch really fanned out: total edges executed
+              # and objects newer than the probe marker (a header scenario that
+              # recompiles only a handful of objects is not measuring fan-out)
+              STEPS=$(tail -1 /root/QGIS/results/build_dep.log | grep -oE '\[[0-9]+/[0-9]+\]' | tail -1 | cut -d/ -f2 | tr -dc '0-9')
+              echo "dep_steps ${STEPS:-unknown}" >> /root/QGIS/results/timings.txt
+              REBUILT=$(find /root/QGIS/build-dep -name '*.o' -newer /root/QGIS/results/.probe_marker 2>/dev/null | wc -l)
+              echo "dep_objects_rebuilt $REBUILT" >> /root/QGIS/results/timings.txt
+              [ "${REBUILT:-0}" -gt 100 ] || echo "::warning::header-touch rebuilt only $REBUILT objects — fan-out probe did not exercise the expected scope"
               cp /root/QGIS/build-dep/.ninja_log /root/QGIS/results/ninja_log_dep.txt
               ccache -s > /root/QGIS/results/ccache_stats.txt
             ' || { echo "BUILD_FAILED"; grep -aiE "error:|killed" results/build_dep.log 2>/dev/null | tail -6 || true; exit 1; }
