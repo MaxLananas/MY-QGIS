@@ -75,11 +75,44 @@ def lint_file(path: str) -> list[str]:
     return problems
 
 
+def selftest() -> int:
+    """Reproduce the two real defect classes this lint exists for."""
+    bad = """
+jobs:
+  fake:
+    steps:
+      - run: |
+          docker run "${BUILD_IMAGE}" bash -c '
+              # guard: warn loudly when they don't
+              RATE=$(awk '/^Cacheable calls:/{f=1;next} f && /^ *Hits:/{print; exit}' /root/QGIS/results/ccache_stats.txt)
+            ' || { echo "BUILD_FAILED"; exit 1; }
+"""
+    import tempfile
+
+    with tempfile.TemporaryDirectory() as td:
+        path = os.path.join(td, "bad.yml")
+        open(path, "w").write(bad)
+        problems = lint_file(path)
+    kinds = {"syntax": False, "quote": False}
+    for p in problems:
+        if "bash -n failed" in p:
+            kinds["syntax"] = True
+        if "single quote inside docker script" in p:
+            kinds["quote"] = True
+    if not all(kinds.values()):
+        print(f"selftest FAILED: lint no longer catches {kinds}")
+        return 1
+    print(f"selftest OK: {len(problems)} seeded defects caught")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     workflows = [
         ".github/workflows/build-perf.yml",
         ".github/workflows/perf-bench.yml",
     ]
+    if "--selftest" in argv:
+        return selftest()
     all_problems = []
     for wf in workflows:
         if os.path.exists(wf):
