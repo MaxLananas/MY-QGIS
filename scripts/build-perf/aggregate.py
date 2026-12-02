@@ -165,7 +165,12 @@ def build_verdict(art_root: Path) -> str:
                 f"{st['hit_rate_pct']}% | {st.get('cache_gb', '?')} GB |"
             )
         else:
-            lines.append(f"| {label} | (not captured) | — | — | — | — |")
+            if scen == "s0-serial":
+                lines.append(
+                    f"| {label} | — (no cache: the serial profile compiles from scratch by design) | — | — | — | — |"
+                )
+            else:
+                lines.append(f"| {label} | (not captured) | — | — | — | — |")
     lines.append("")
 
     # S2 warm detail: the restored cache's own stats (producer side) and the
