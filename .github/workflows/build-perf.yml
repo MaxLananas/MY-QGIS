@@ -424,7 +424,7 @@ jobs:
           path: results/
 
   linker-ab:
-    name: Linker A/B · bfd vs mold
+    name: Linker A/B · bfd vs mold vs lld
     needs: s2-warm
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -473,6 +473,23 @@ jobs:
                 cmake --build /root/QGIS/build-link > /root/QGIS/results/link_mold.log 2>&1 \
                   && { T3=$(date +%s%3N); echo "link_mold_ms $((T3-T2))" >> /root/QGIS/results/timings.txt; ccache -s > /root/QGIS/results/ccache_stats_mold.txt; } \
                   || { echo "mold_link_failed" >> /root/QGIS/results/timings.txt; grep -aiE "error" /root/QGIS/results/link_mold.log | tail -4; }
+              fi
+              # lld leg: mold is a proven dead end on this image (ZSTD undefined
+              # with system Qt6), lld has never been measured here — it decides
+              # whether the incremental 2-min bar is reachable via faster links
+              if command -v ld.lld >/dev/null 2>&1; then
+                cmake -S /root/QGIS -B /root/QGIS/build-link $BASE_FLAGS -DUSE_ALTERNATE_LINKER=lld > /root/QGIS/results/configure_lld.log 2>&1 \
+                  || echo "lld_configure_failed" >> /root/QGIS/results/timings.txt
+                if ! grep -q lld_configure_failed /root/QGIS/results/timings.txt; then
+                  find /root/QGIS/build-link -name "*.o" -delete
+                  ccache -z
+                  T4=$(date +%s%3N)
+                  cmake --build /root/QGIS/build-link > /root/QGIS/results/link_lld.log 2>&1 \
+                    && { T5=$(date +%s%3N); echo "link_lld_ms $((T5-T4))" >> /root/QGIS/results/timings.txt; ccache -s > /root/QGIS/results/ccache_stats_lld.txt; } \
+                    || { echo "lld_link_failed" >> /root/QGIS/results/timings.txt; grep -aiE "error" /root/QGIS/results/link_lld.log | tail -4; }
+                fi
+              else
+                echo "lld_unavailable" >> /root/QGIS/results/timings.txt
               fi
             ' || { echo "BUILD_FAILED"; exit 1; }
           cat results/timings.txt

@@ -120,6 +120,14 @@ def build_verdict(art_root: Path) -> str:
         lines.append(
             f"| Linker A/B: mold same objects | {fmt_ms(links['link_mold_ms'])} |"
         )
+    if links.get("link_lld_ms"):
+        lines.append(
+            f"| Linker A/B: lld same objects | {fmt_ms(links['link_lld_ms'])} |"
+        )
+    if links.get("lld_unavailable"):
+        lines.append("| Linker A/B: lld unavailable in image | — |")
+    if links.get("lld_link_failed"):
+        lines.append("| Linker A/B: lld link FAILED | see link_lld.log |")
     lines.append("")
 
     # ccache verification: a restored cache is only "efficient" if the hit
@@ -280,7 +288,10 @@ def selftest(tmp: Path) -> None:
         [("incr_qgisapp_cpp_ms", 95_000), ("incr_qgswelcomescreen_cpp_ms", 88_000)],
     )
     mk("s4-dependency", [("dep_total_ms", 2_100_000)])
-    mk("linker-ab", [("link_bfd_ms", 600_000), ("link_mold_ms", 240_000)])
+    mk(
+        "linker-ab",
+        [("link_bfd_ms", 600_000), ("link_mold_ms", 240_000), ("link_lld_ms", 130_000)],
+    )
     tmp.joinpath("results-s2-warm", "ccache_stats.txt").write_text(
         "Cacheable calls:  1685 / 1700 (99.12%)\n"
         "  Hits:            1680 / 1685 (99.70%)\n"
@@ -343,6 +354,7 @@ def selftest(tmp: Path) -> None:
     )  # P1 verification table
     assert "| S2 pass 1 | 1685 | 1684 | 1 | 99.94% | 4.9 GB |" in v
     assert "| S2 warm no-op (tree intact, nothing changed) | 7.0 s |" in v
+    assert "| Linker A/B: lld same objects | 130 s |" in v
     assert "S2 restored (S1 producer stats)" in v
     assert "ccache config drift S1→S2: NONE" in v
     assert "128 vCPU → ≥ 0.2 min" in v
