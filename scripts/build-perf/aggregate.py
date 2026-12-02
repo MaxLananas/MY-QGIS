@@ -253,7 +253,9 @@ def build_verdict(art_root: Path) -> str:
                 f"**S0 serial qgis_core profile** (busy {s0.get('busy_ms', 0) / 1000:.0f} s):"
             )
             for i, t in enumerate(s0.get("top", [])[:10], 1):
-                cmd = t["cmd"][:110] if t["cmd"] else "(n/a)"
+                # commands are arbitrary shell text: cap length and neutralize
+                # backticks exactly like analyze_ninja_log.py's markdown writer
+                cmd = (t["cmd"][:160].replace("`", "'")) if t["cmd"] else "(n/a)"
                 lines.append(f"{i}. {t['ms']} ms `{cmd}`")
             lines.append("")
         except ValueError:
