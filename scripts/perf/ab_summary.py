@@ -25,23 +25,46 @@ def main(argv: list[str]) -> int:
         print("(Upstream reference run missing — no comparison available.)")
         return 0
 
-    with open(fork_path) as fh:
-        fork_rows = {row["name"]: row for row in json.load(fh)["rows"]}
-    with open(ref_path) as fh:
-        ref_rows = {row["name"]: row for row in json.load(fh)["rows"]}
+    try:
+        with open(fork_path) as fh:
+            fork_rows = {row["name"]: row for row in json.load(fh)["rows"]}
+        with open(ref_path) as fh:
+            ref_rows = {row["name"]: row for row in json.load(fh)["rows"]}
+    except (OSError, ValueError, KeyError) as exc:
+        # the CI summary step runs under `if: always()` and must stay
+        # informative even on truncated/corrupt JSON artifacts
+        print(f"(Benchmark JSON unreadable: {exc} — no comparison available.)")
+        return 0
 
-    print("| Metric | Reference (s) | Fork (s) | Delta (median) |")
-    print("|---|---|---|---|")
+    print("| Metric | Reference (s) | Fork (s) | n ref/fork | Delta (median) |")
+    print("|---|---|---|---|---|")
     for name in ref_rows:
         ref = ref_rows[name]
         fork = fork_rows.get(name)
         if not fork or not ref.get("median_s") or not fork.get("median_s"):
-            print(f"| {name} | {ref.get('median_s', '—')} | — | — |")
+            print(f"| {name} | {ref.get('median_s', '—')} | — | — | — |")
             continue
         delta = (fork["median_s"] - ref["median_s"]) / ref["median_s"] * 100.0
-        print(
-            f"| {name} | {ref['median_s']:.4f} | {fork['median_s']:.4f} | {delta:+.1f}% |"
+        # noise flag: delta between medians says little when the p10/p90
+        # intervals overlap; an n=1 metric (render_first) has no intervals at
+        # all and must never be read as a real regression/improvement
+        flag = ""
+        r10, r90, f10, f90 = (
+            ref.get("p10_s"),
+            ref.get("p90_s"),
+            fork.get("p10_s"),
+            fork.get("p90_s"),
         )
+        if None in (r10, r90, f10, f90):
+            flag = " ~ (n=1, no interval)"
+        elif f10 <= r90 and r10 <= f90:
+            flag = " ~"
+        print(
+            f"| {name} | {ref['median_s']:.4f} | {fork['median_s']:.4f} | "
+            f"{ref.get('n', '—')}/{fork.get('n', '—')} | {delta:+.1f}%{flag} |"
+        )
+    print()
+    print("~ = p10/p90 intervals overlap (within noise); n = samples per side.")
     return 0
 
 
