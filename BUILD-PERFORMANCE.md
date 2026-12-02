@@ -13,10 +13,10 @@ mesurés sur deux runs complets (46167333669, 46182898935) :
 | Scénario | Wall job (run 1) | Wall job (run 2) | Détail in-container |
 |---|---|---|---|
 | S1 cold (sans cache) | 65 min | 69 min | configure + build séparés dans l'artefact |
-| S2 warm (runner neuf, cache restauré) | 70 min (avant fix hash_dir) | 71 min | 2 builds dans un seul job |
-| S3 incrémental (1 TU ×3) | 77 min job | 57 min job | baseline + 3 incr chronométrés |
-| S4 header core (qgis.h) | 85 min | 92 min | rebuild en cascade |
-| Linker A/B (bfd vs mold) | 55 min | 62 min | mêmes objets, linker reconfiguré |
+| S2 warm (runner neuf, cache restauré) | 70 min (avant fix hash_dir) | 71 min | 2 builds + no-op mesuré dans un seul job |
+| S3 incrémental (1 TU ×3) | 77 min job | 57 min job | baseline + 3 incr chronométrés, rebuild **prouvé** |
+| S4 header core (qgis.h) | 85 min | 92 min | rebuild en cascade, nb d'objets compté |
+| Linker A/B (bfd vs mold vs lld) | 55 min | 62 min | mêmes objets, linker reconfiguré |
 | S0 serial -j1 qgis_core (top TU nominales) | 44 min | 44 min | attribution exacte par TU |
 
 Référence externe : le job `build` upstream (Docker, même PR) = **87 min** (run 46046084501).
@@ -33,6 +33,24 @@ et ~1700 edges à ~0,2-0,5 s de copie/PLAT chacun coûtent déjà des dizaines d
 < 60 %. Si le taux est haut et le mur long malgré tout ⇒ le coût I/O des hits domine ⇒ aucune barre
 5 min n'est atteignable sur ce matériel quelle que soit l'efficacité du cache, et la borne
 busy-core-seconds du verdict en porte la preuve.
+
+## Échelle de mesure complète (chaque marche est chronométrée)
+
+| Marche | Scénario | Barre mission |
+|---|---|---|
+| Cold sans cache (arbre neuf) | S1 | ≤ 5 min ⇒ ≈40+ vCPU (borne CPU) |
+| Cache chaud, arbre neuf (configure frais) | S2 | ≤ 5 min — dépend du taux de hit réel |
+| Incrémental 1 TU (arbre conservé) | S3 | ≤ 2 min (idéal quelques secondes) |
+| No-op (arbre intact, rien changé) | S2 no-op | quelques secondes |
+
+Chaque marche est **auto-validée** : S3 prouve que l'objet du TU touché a bien été recompilé
+(`rebuild_verified`) et enregistre le nombre d'edges ninja exécutés (`steps`) ; S4 compte les
+objets reconstruits (fan-out attendu > 100) ; un chrono incrémental sans rebuild vérifié est
+déclaré invalide (`::error::`). Le verdict publie les taux de hit ccache par scénario et par
+passe S2 (restauré / pass 1 / pass 2), le drift de configuration S1→S2, et un avertissement
+automatique si le taux de hit warm passe sous 60 %. La jambe lld de l'A/B linker décide si la
+barre 2 min incrémentale est gagnable par le lien seul (mold = cul-de-sac prouvé : ZSTD
+indéfini avec Qt6 système).
 
 ## Verdict 5 min / 2 min (borne CPU, pas de division artificielle)
 

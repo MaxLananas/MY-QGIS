@@ -112,8 +112,10 @@ def build_verdict(art_root: Path) -> str:
         if k.startswith("incr_") and k.endswith("_ms"):
             lines.append(f"| S3 {k[:-3]} | {fmt_ms(incr[k])} |")
     if dep.get("dep_total_ms"):
+        rebuilt = dep.get("dep_objects_rebuilt")
+        detail = f" ({rebuilt} objects rebuilt)" if isinstance(rebuilt, int) else ""
         lines.append(
-            f"| S4 dependency-style (core header) | {fmt_ms(dep['dep_total_ms'])} |"
+            f"| S4 dependency-style (core header) | {fmt_ms(dep['dep_total_ms'])}{detail} |"
         )
     if links.get("link_bfd_ms"):
         lines.append(
@@ -297,7 +299,7 @@ def selftest(tmp: Path) -> None:
             ("incr_qgisapp_cpp_rebuild_verified", 1),
         ],
     )
-    mk("s4-dependency", [("dep_total_ms", 2_100_000)])
+    mk("s4-dependency", [("dep_total_ms", 2_100_000), ("dep_objects_rebuilt", 1543)])
     mk(
         "linker-ab",
         [("link_bfd_ms", 600_000), ("link_mold_ms", 240_000), ("link_lld_ms", 130_000)],
@@ -367,6 +369,7 @@ def selftest(tmp: Path) -> None:
     assert "| S2 pass 1 | 1685 | 1684 | 1 | 99.94% | 4.9 GB |" in v
     assert "| S2 warm no-op (tree intact, nothing changed) | 7.0 s |" in v
     assert "| Linker A/B: lld same objects | 130 s |" in v
+    assert "1543 objects rebuilt" in v
     assert "S2 restored (S1 producer stats)" in v
     assert "ccache config drift S1→S2: NONE" in v
     assert "128 vCPU → ≥ 0.2 min" in v
