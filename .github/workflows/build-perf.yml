@@ -70,7 +70,13 @@ jobs:
               ccache --set-config hash_dir=false
               ccache --set-config compiler_check=content && ccache -z
               ccache -p > /root/QGIS/results/ccache_config.txt 2>&1
-              echo "nproc=$(nproc)" >> /root/QGIS/results/env.txt
+              {
+                echo "nproc=$(nproc)"
+                gcc --version 2>/dev/null | head -1
+                ccache --version 2>/dev/null | head -1
+                ninja --version 2>/dev/null
+                echo "BASE_FLAGS=$BASE_FLAGS"
+              } > /root/QGIS/results/env.txt
               T0=$(date +%s%3N)
               cmake -S /root/QGIS -B /root/QGIS/build-cold $BASE_FLAGS > /root/QGIS/results/configure.log 2>&1
               T1=$(date +%s%3N); echo "configure_ms $((T1-T0))" >> /root/QGIS/results/timings.txt
@@ -386,6 +392,12 @@ jobs:
             "${BUILD_IMAGE}" bash -c '
               set -eo errtrace
               git config --global --add safe.directory /root/QGIS
+              {
+                echo "nproc=$(nproc)"
+                gcc --version 2>/dev/null | head -1
+                ninja --version 2>/dev/null
+                echo "BASE_FLAGS=$BASE_FLAGS"
+              } > /root/QGIS/results/env.txt
               cmake -S /root/QGIS -B /root/QGIS/build-serial $BASE_FLAGS > /root/QGIS/results/configure.log 2>&1
               T0=$(date +%s%3N)
               cmake --build /root/QGIS/build-serial --target qgis_core -- -j1 -v 2>&1 \
