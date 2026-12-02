@@ -414,7 +414,12 @@ def main():
         s = make_map_settings(project, full_extent)
         do_render(s)
 
-    bench.run("render_first", render_first, repeatable=False)
+    bench.run(
+        "render_first",
+        render_first,
+        note="single pass by design (cold renderer caches); n=1 is statistically weak vs the repeated metrics",
+        repeatable=False,
+    )
 
     def render_warm():
         s = make_map_settings(project, full_extent)

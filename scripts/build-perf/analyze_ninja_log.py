@@ -57,9 +57,14 @@ def parse_serial_v(path: Path):
         if not m:
             continue
         ts, text = int(m.group(1)), m.group(2)
-        is_cmd = bool(
-            re.match(r'^("[^"]+"|[A-Za-z0-9_/.+-]+)\s', text)
-        ) and not re.match(r"^\[\d+/\d+\]", text)
+        # ninja diagnostics must never be mistaken for commands (a failed
+        # build prints "Failed: ..." / "ninja: error: ..." between commands)
+        poison = re.match(r"^(Failed:|FAILED:|ninja:|Traceback)", text)
+        is_cmd = (
+            bool(re.match(r'^("[^"]+"|[A-Za-z0-9_/.+-]+)\s', text))
+            and not re.match(r"^\[\d+/\d+\]", text)
+            and not poison
+        )
         if is_cmd:
             if cur_cmd is not None and cur_start is not None:
                 durations.append((ts - cur_start, cur_cmd))
@@ -117,14 +122,16 @@ def summarize(durations, wall_ms=None, top_n=20):
         ],
         "phases": {},
     }
-    for _, c in durations_sorted:
-        p = categorize(c)
-        res["phases"].setdefault(p, {"count": 0, "busy_ms": 0})
-        res["phases"][p]["count"] += 1
-    # busy per phase over ALL edges
-    for d, c in durations:
-        p = categorize(c)
-        res["phases"][p]["busy_ms"] += d
+    has_cmds = any(c for _, c in durations)
+    if has_cmds:
+        for _, c in durations_sorted:
+            p = categorize(c)
+            res["phases"].setdefault(p, {"count": 0, "busy_ms": 0})
+            res["phases"][p]["count"] += 1
+        # busy per phase over ALL edges
+        for d, c in durations:
+            p = categorize(c)
+            res["phases"][p]["busy_ms"] += d
     return res
 
 
@@ -219,11 +226,14 @@ def main(argv) -> int:
             f.write(f"| Edge p50 (ms) | {s.get('p50_ms', 0)} |\n")
             f.write(f"| Edge p90 (ms) | {s.get('p90_ms', 0)} |\n")
             f.write(f"| Slowest edge (ms) | {s.get('max_ms', 0)} |\n")
-            f.write("\nPhases:\n\n| Phase | Count | Busy (s) |\n|---|---|---|\n")
-            for p, v in sorted(
-                s.get("phases", {}).items(), key=lambda kv: -kv[1]["busy_ms"]
-            ):
-                f.write(f"| {p} | {v['count']} | {v['busy_ms'] / 1000:.1f} |\n")
+            # parallel mode has no command names: a phases table would be one
+            # meaningless "other" row — emit it only for serial captures
+            if s.get("phases"):
+                f.write("\nPhases:\n\n| Phase | Count | Busy (s) |\n|---|---|---|\n")
+                for p, v in sorted(
+                    s.get("phases", {}).items(), key=lambda kv: -kv[1]["busy_ms"]
+                ):
+                    f.write(f"| {p} | {v['count']} | {v['busy_ms'] / 1000:.1f} |\n")
             f.write("\nTop slowest edges:\n\n")
             for i, t in enumerate(s.get("top", []), 1):
                 name = t["cmd"] if t["cmd"] else "(hash-only)"

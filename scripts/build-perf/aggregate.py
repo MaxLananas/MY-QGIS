@@ -36,8 +36,8 @@ def read_timings(scen_dir: Path) -> dict:
     return out
 
 
-def read_ccache(scen_dir: Path) -> dict:
-    """Parse `ccache -s` output saved as ccache_stats.txt.
+def read_ccache(scen_dir: Path, filename: str = "ccache_stats.txt") -> dict:
+    """Parse `ccache -s` output saved under `filename`.
 
     ccache v4 format (relevant lines):
       Cacheable calls:       1685 / 1700 (99.12%)
@@ -46,7 +46,7 @@ def read_ccache(scen_dir: Path) -> dict:
       Cache size (GB):        4.2
     """
     out = {}
-    p = scen_dir / "ccache_stats.txt"
+    p = scen_dir / filename
     if not p.exists():
         return out
     text = p.read_text(errors="replace")
@@ -122,7 +122,12 @@ def build_verdict(art_root: Path) -> str:
         ("linker-ab", "Linker A/B"),
         ("s0-serial", "S0 serial"),
     ):
-        st = read_ccache(art_root / f"results-{scen}")
+        scen_dir = art_root / f"results-{scen}"
+        st = read_ccache(scen_dir)
+        if not st and scen == "linker-ab":
+            # the linker A/B saves the bfd pass under its own name (the mold
+            # pass has no compile misses by construction)
+            st = read_ccache(scen_dir, "ccache_stats_bfd.txt")
         if st:
             lines.append(
                 f"| {label} | {st['cacheable']} | {st['hits']} | {st['misses']} | "
