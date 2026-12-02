@@ -67,7 +67,11 @@ def parse_serial_v(path: Path):
         )
         if is_cmd:
             if cur_cmd is not None and cur_start is not None:
-                durations.append((ts - cur_start, cur_cmd))
+                # clock-skew guard: a timestamp going backwards (log stitching,
+                # container clock reset) would poison busy totals with a
+                # negative duration — drop the pair instead
+                if ts >= cur_start:
+                    durations.append((ts - cur_start, cur_cmd))
             cur_cmd, cur_start = text, ts
         # non-command lines: keep accumulating (serial build)
     if cur_cmd is not None and cur_start is not None:
