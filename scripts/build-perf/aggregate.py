@@ -91,6 +91,8 @@ def build_verdict(art_root: Path) -> str:
 
     lines = ["## 🏗 Build performance — verdict", "", "| Scenario | Time |", "|---|---|"]
     cb = cold.get("build_ms")
+    if cold.get("configure_ms"):
+        lines.append(f"| S1 cold configure | {fmt_ms(cold['configure_ms'])} |")
     if cb:
         lines.append(f"| S1 cold full build (4 vCPU) | {fmt_ms(cb)} |")
     wb = warm.get("warm_build_ms_1")
@@ -286,7 +288,7 @@ def selftest(tmp: Path) -> None:
         d.mkdir(parents=True)
         d.joinpath("timings.txt").write_text("".join(f"{k} {v}\n" for k, v in pairs))
 
-    mk("s1-cold", [("configure_ms", 30000), ("build_ms", 2_400_000)])
+    mk("s1-cold", [("configure_ms", 30_000), ("build_ms", 2_400_000)])
     mk(
         "s2-warm",
         [
@@ -361,6 +363,7 @@ def selftest(tmp: Path) -> None:
     )
     v = build_verdict(tmp)
     assert "S1 cold full build (4 vCPU) | 2400 s" in v
+    assert "S1 cold configure | 30 s" in v
     assert "CANNOT MEET" in v  # 2400 s > 300 s
     assert "MEETS** (best 88.0 s)" in v
     assert "_steps" not in v  # non-timing S3 markers must not render as rows
