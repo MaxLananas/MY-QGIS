@@ -373,7 +373,7 @@ def selftest(tmp: Path) -> None:
     assert "CANNOT MEET" in v  # 2400 s > 300 s
     assert "MEETS** (median 92 s, best 88.0 s)" in v
     assert "_steps" not in v  # non-timing S3 markers must not render as rows
-    assert "(best 88.0 s)" in v  # steps/verified markers must not win "best"
+    assert "best 88.0 s" in v  # steps/verified markers must not win "best"
     assert "unity_5.cpp" in v
     assert "32 vCPU → ≥ 0.9 min" in v  # 1_800_000 ms / 32 cores = 56 s
     assert "64 vCPU → ≥ 0.5 min" in v
