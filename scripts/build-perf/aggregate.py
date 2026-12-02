@@ -81,8 +81,9 @@ def build_verdict(art_root: Path) -> str:
         lines.append(f"| S1 cold full build (4 vCPU) | {fmt_ms(cb)} |")
     wb = warm.get("warm_build_ms_1")
     wb2 = warm.get("warm_build_ms_2")
-    if wb:
-        lo, hi = sorted(x for x in (wb, wb2) if isinstance(x, int))
+    warm_vals = sorted(x for x in (wb, wb2) if isinstance(x, int))
+    if warm_vals:
+        lo, hi = warm_vals[0], warm_vals[-1]
         lines.append(
             f"| S2 warm full build, fresh runner | {fmt_ms(lo)} … {fmt_ms(hi)} |"
         )

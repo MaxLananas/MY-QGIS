@@ -462,10 +462,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 scripts/build-perf/aggregate.py artifacts/ --markdown /tmp/verdict.md
+          AGG_RC=0
+          python3 scripts/build-perf/aggregate.py artifacts/ --markdown /tmp/verdict.md 2>/tmp/agg_err.txt || AGG_RC=$?
           {
+            echo "=== aggregate rc=$AGG_RC ==="
+            cat /tmp/agg_err.txt 2>/dev/null || true
+            echo "=== artifacts tree ==="
+            find artifacts -maxdepth 2 2>/dev/null | head -40 || echo none
             echo "=== verdict ==="
-            cat /tmp/verdict.md
+            cat /tmp/verdict.md 2>/dev/null || echo "(not produced)"
             echo "=== S0 timings ==="
             cat artifacts/results-s0-serial/timings.txt 2>/dev/null || echo none
             echo "=== S1 timings ==="
@@ -476,4 +481,4 @@ jobs:
           JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name | startswith("📈")) | .id')
           CR_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID" --jq '.check_run_url' | awk -F/ '{print $NF}')
           jq -n --rawfile s /tmp/diag.txt '{output: {title: "Build performance verdict", summary: $s}}' > /tmp/patch.json
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CR_ID" --input /tmp/patch.json && echo "verdict posted"
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CR_ID" --input /tmp/patch.json && echo "verdict posted (aggregate rc=$AGG_RC)"
