@@ -953,6 +953,8 @@ void QgsDualView::viewWillShowContextMenu( QMenu *menu, const QModelIndex &maste
         QgsFeatureRequest sqlRequest;
         sqlRequest.setFilterFids( sqlSelectedFids );
         sqlRequest.setSubsetOfAttributes( QgsAttributeList() << sqlFieldIdx );
+        // only the column value is used — never fetch geometry blobs
+        sqlRequest.setFlags( Qgis::FeatureRequestFlag::NoGeometry );
         QStringList sqlValues;
         QgsFeature sqlFeature;
         QgsFeatureIterator sqlIterator = layerGuard->getFeatures( sqlRequest );

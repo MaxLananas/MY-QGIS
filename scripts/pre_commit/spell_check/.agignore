@@ -81,3 +81,5 @@ scripts/perf/qgis-perf-bench.py
 scripts/perf/ab_summary.py
 src/app/qml/WelcomeScreen.qml
 resources/themes/Aurora Light/.*
+BUILD-PERFORMANCE.md
+scripts/build-perf/.*

@@ -288,6 +288,11 @@ void TestQgsAppLocatorFilters::testFidJump()
   QCOMPARE( results.count(), 0 );
 
   QgsProject::instance()->removeAllMapLayers();
+
+  // no active layer anymore: a numeric string must not leak a jump into the
+  // previously prepared layer
+  results = gatherResults( &filter, u"2"_s, context );
+  QCOMPARE( results.count(), 0 );
 }
 
 void TestQgsAppLocatorFilters::testActiveLayerFieldRestriction()

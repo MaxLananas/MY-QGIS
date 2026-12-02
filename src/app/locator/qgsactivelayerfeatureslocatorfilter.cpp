@@ -23,6 +23,7 @@
 #include "qgsiconutils.h"
 #include "qgslocatorwidget.h"
 #include "qgsmapcanvas.h"
+#include "qgsproject.h"
 #include "qgssettings.h"
 
 #include <QSpinBox>
@@ -60,16 +61,20 @@ QString QgsActiveLayerFeaturesLocatorFilter::fieldRestriction( QString &searchSt
 QStringList QgsActiveLayerFeaturesLocatorFilter::prepare( const QString &string, const QgsLocatorContext &context )
 {
   mFieldsCompletion.clear();
+  // stale state from a previous prepare() must never leak into fetchResults
+  // (every early return below must leave mFidLookup at -1)
+  mFidLookup = -1;
 
   // A whole-number search string is interpreted as a feature ID lookup:
-  // single digits must not be skipped by the short-string guard below.
+  // short strings must not be skipped by the short-string guard below when
+  // they are pure numbers (a 1-2 digit FID is a legitimate jump target)
   const QString trimmedString = string.trimmed();
   bool fidOk = false;
   const qlonglong fidCandidate = trimmedString.toLongLong( &fidOk );
-  mFidLookup = ( fidOk && fidCandidate >= 0 && !trimmedString.startsWith( '@' ) && !trimmedString.contains( ' ' ) ) ? fidCandidate : -1;
+  const bool fidLookupCandidate = ( fidOk && fidCandidate >= 0 && !trimmedString.startsWith( '@' ) && !trimmedString.contains( ' ' ) );
 
   // Normally skip very short search strings, unless when specifically searching using this filter or try to match fields
-  if ( string.length() < 3 && !context.usingPrefix && !string.startsWith( '@' ) && mFidLookup < 0 )
+  if ( string.length() < 3 && !context.usingPrefix && !string.startsWith( '@' ) && !fidLookupCandidate )
     return QStringList();
 
   QgsSettings settings;
@@ -81,6 +86,11 @@ QStringList QgsActiveLayerFeaturesLocatorFilter::prepare( const QString &string,
 
   if ( !layer->flags().testFlag( QgsMapLayer::Searchable ) )
     return QStringList();
+
+  // only commit the FID lookup once a layer has been successfully prepared
+  // in THIS call: mLayerId/mLayerIcon/mDispExpression/mContext below all
+  // belong to it, and the jump must never target a stale layer
+  mFidLookup = fidLookupCandidate ? fidCandidate : -1;
 
   mLayerIsSpatial = layer->isSpatial();
   mDispExpression = QgsExpression( layer->displayExpression() );
@@ -186,10 +196,17 @@ void QgsActiveLayerFeaturesLocatorFilter::fetchResults( const QString &string, c
   // straight to that feature, regardless of its display expression
   if ( mFidLookup >= 0 )
   {
-    if ( QgsVectorLayer *layer = qobject_cast<QgsVectorLayer *>( QgisApp::instance()->activeLayer() ) )
+    // resolve the layer captured at prepare() time — the active layer may
+    // have changed between prepare() and fetchResults(), and every other
+    // piece of state here (expression context, icon, userData) belongs to it
+    if ( QgsVectorLayer *layer = qobject_cast<QgsVectorLayer *>( QgsProject::instance()->mapLayer( mLayerId ) ) )
     {
       QgsFeatureRequest fidRequest;
       fidRequest.setFilterFid( mFidLookup );
+      // the result only needs the id and the display-expression value:
+      // skip the geometry blob unless the display expression needs it
+      if ( !mDispExpression.needsGeometry() )
+        fidRequest.setFlags( Qgis::FeatureRequestFlag::NoGeometry );
       QgsFeatureIterator fidIterator = layer->getFeatures( fidRequest );
       QgsFeature fidFeature;
       if ( fidIterator.nextFeature( fidFeature ) )
