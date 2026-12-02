@@ -101,6 +101,10 @@ def build_verdict(art_root: Path) -> str:
         lines.append(
             f"| S2 warm full build, fresh runner | {fmt_ms(lo)} … {fmt_ms(hi)} |"
         )
+    if warm.get("warm_noop_ms"):
+        lines.append(
+            f"| S2 warm no-op (tree intact, nothing changed) | {fmt_ms(warm['warm_noop_ms'])} |"
+        )
     for k in sorted(incr):
         if k.startswith("incr_"):
             lines.append(f"| S3 {k[:-3]} | {fmt_ms(incr[k])} |")
@@ -263,7 +267,14 @@ def selftest(tmp: Path) -> None:
         d.joinpath("timings.txt").write_text("".join(f"{k} {v}\n" for k, v in pairs))
 
     mk("s1-cold", [("configure_ms", 30000), ("build_ms", 2_400_000)])
-    mk("s2-warm", [("warm_build_ms_1", 260_000), ("warm_build_ms_2", 250_000)])
+    mk(
+        "s2-warm",
+        [
+            ("warm_build_ms_1", 260_000),
+            ("warm_build_ms_2", 250_000),
+            ("warm_noop_ms", 7_000),
+        ],
+    )
     mk(
         "s3-incremental",
         [("incr_qgisapp_cpp_ms", 95_000), ("incr_qgswelcomescreen_cpp_ms", 88_000)],
@@ -331,6 +342,7 @@ def selftest(tmp: Path) -> None:
         "| S2 warm | 1685 | 1680 | 5 | 99.7% | 4.2 GB |" in v
     )  # P1 verification table
     assert "| S2 pass 1 | 1685 | 1684 | 1 | 99.94% | 4.9 GB |" in v
+    assert "| S2 warm no-op (tree intact, nothing changed) | 7.0 s |" in v
     assert "S2 restored (S1 producer stats)" in v
     assert "ccache config drift S1→S2: NONE" in v
     assert "128 vCPU → ≥ 0.2 min" in v

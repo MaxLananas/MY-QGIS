@@ -187,6 +187,12 @@ jobs:
               done
               ccache -s > /root/QGIS/results/ccache_stats.txt
               ccache -x > /root/QGIS/results/ccache_stats_verbose.txt 2>&1 || true
+              # true no-op build (build tree intact, nothing changed): the
+              # floor of the whole ladder, must be seconds — not minutes
+              T3=$(date +%s%3N)
+              cmake --build /root/QGIS/build-warm > /root/QGIS/results/noop_build.log 2>&1
+              T4=$(date +%s%3N)
+              echo "warm_noop_ms $((T4-T3))" >> /root/QGIS/results/timings.txt
               # guard: a warm build that leans on the cache cannot approach the
               # 5-minute bar unless hits dominate; warn loudly when they don't
               RATE=$(awk '/^Cacheable calls:/{f=1;next} f && /^ *Hits:/{if (match($0, /\([0-9.]+%\)/)) print substr($0, RSTART+1, RLENGTH-2); exit}' /root/QGIS/results/ccache_stats.txt)
