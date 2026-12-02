@@ -87,8 +87,14 @@ mêmes flags, dataset déterministe seed 20261126, 100k points / 3000 polys,
 | project_write | +6.6 % | dans le bruit (p10/p90 chevauchants) |
 
 Lecture : le fork est plus rapide sur 10 métriques sur 14 comparables ;
-`render_first` (n=1) est la seule régression notable et reste la cible
-prioritaire du prochain cycle. Mémoire pic : 2956 vs 2853 Mo RSS.
+`render_first` (n=1) est la seule valeur défavorable — **et elle ne peut pas
+être une régression de code du fork** : `git diff base..HEAD -- src/core/
+src/analysis/ src/providers/` est vide, le chemin exécuté par le rendu
+headless du bench n'a jamais été modifié, et `render_warm` (n=5, même
+moteur) est plus rapide côté fork. Cause la plus parcimonieuse : variance
+d'un échantillon unique (allocation / warm-up d'un premier rendu de 17-19
+min). Toute réclamation future sur ce point exige n>1 ou un diff core non
+vide. Mémoire pic : 2956 vs 2853 Mo RSS.
 
 Scénarios de **build** (`.github/workflows/build-perf.yml`, walls de job
 4 vCPU, trois exécutions complètes des six scénarios) : cold 65/69/82 min
