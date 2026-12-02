@@ -363,7 +363,7 @@ def selftest(tmp: Path) -> None:
     )
     v = build_verdict(tmp)
     assert "S1 cold full build (4 vCPU) | 2400 s" in v
-    assert "S1 cold configure | 30 s" in v
+    assert "S1 cold configure | 30.0 s" in v
     assert "CANNOT MEET" in v  # 2400 s > 300 s
     assert "MEETS** (best 88.0 s)" in v
     assert "_steps" not in v  # non-timing S3 markers must not render as rows
