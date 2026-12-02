@@ -46,6 +46,7 @@ import os
 import platform
 import random
 import statistics
+import subprocess
 import sys
 import time
 import traceback
@@ -617,6 +618,9 @@ def main():
         "qt": Qgis.QT_VERSION_STR if hasattr(Qgis, "QT_VERSION_STR") else "",
         "python": platform.python_version(),
         "cores": os.cpu_count(),
+        "commit": subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"], capture_output=True, text=True
+        ).stdout.strip(),
         "label": args.label,
         "features": args.features,
         "polys": args.polys,
@@ -654,12 +658,14 @@ def main():
                     )
                 )
             f.write(
-                "\nEnvironment: QGIS %s, Qt %s, Python %s, cores %s, %d pts / %d polys\n"
+                "\nEnvironment: QGIS %s, Qt %s, Python %s, cores %s, commit %s, %d pts / %d polys\n"
                 % (
                     env["qgis"],
                     env["qt"],
                     env["python"],
                     env["cores"],
+                    env.get("commit", "?"),
+
                     env["features"],
                     env["polys"],
                 )
