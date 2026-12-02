@@ -16,6 +16,7 @@ the verdict logic end-to-end.
 
 import argparse
 import json
+import statistics
 import re
 import sys
 from pathlib import Path
@@ -276,10 +277,13 @@ def build_verdict(art_root: Path) -> str:
         if k.startswith("incr_") and k.endswith("_ms") and isinstance(v, int)
     ]
     if incr_vals:
+        # the bar is judged on the MEDIAN, not the best: a lucky fastest TU
+        # must not declare the target met when typical rebuilds miss it
+        med = statistics.median(incr_vals)
         best = min(incr_vals)
         lines.append(
-            f"**Verdict (incremental ≤ 2 min): {'MEETS' if best < 120_000 else 'CANNOT MEET'}** "
-            f"(best {fmt_ms(best)})."
+            f"**Verdict (incremental ≤ 2 min): {'MEETS' if med < 120_000 else 'CANNOT MEET'}** "
+            f"(median {fmt_ms(int(med))}, best {fmt_ms(best)})."
         )
     return "\n".join(lines)
 
@@ -367,7 +371,7 @@ def selftest(tmp: Path) -> None:
     assert "S1 cold full build (4 vCPU) | 2400 s" in v
     assert "S1 cold configure | 30.0 s" in v
     assert "CANNOT MEET" in v  # 2400 s > 300 s
-    assert "MEETS** (best 88.0 s)" in v
+    assert "MEETS** (median 92 s, best 88.0 s)" in v
     assert "_steps" not in v  # non-timing S3 markers must not render as rows
     assert "(best 88.0 s)" in v  # steps/verified markers must not win "best"
     assert "unity_5.cpp" in v
