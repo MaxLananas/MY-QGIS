@@ -106,7 +106,10 @@ def build_verdict(art_root: Path) -> str:
             f"| S2 warm no-op (tree intact, nothing changed) | {fmt_ms(warm['warm_noop_ms'])} |"
         )
     for k in sorted(incr):
-        if k.startswith("incr_"):
+        # only timings are rendered — the S3 scenario also records
+        # <tu>_steps (ninja edges) and <tu>_rebuild_verified markers that
+        # must not appear as if they were durations
+        if k.startswith("incr_") and k.endswith("_ms"):
             lines.append(f"| S3 {k[:-3]} | {fmt_ms(incr[k])} |")
     if dep.get("dep_total_ms"):
         lines.append(
@@ -257,7 +260,9 @@ def build_verdict(art_root: Path) -> str:
         )
     )
     incr_vals = [
-        v for k, v in incr.items() if k.startswith("incr_") and isinstance(v, int)
+        v
+        for k, v in incr.items()
+        if k.startswith("incr_") and k.endswith("_ms") and isinstance(v, int)
     ]
     if incr_vals:
         best = min(incr_vals)
@@ -285,7 +290,12 @@ def selftest(tmp: Path) -> None:
     )
     mk(
         "s3-incremental",
-        [("incr_qgisapp_cpp_ms", 95_000), ("incr_qgswelcomescreen_cpp_ms", 88_000)],
+        [
+            ("incr_qgisapp_cpp_ms", 95_000),
+            ("incr_qgswelcomescreen_cpp_ms", 88_000),
+            ("incr_qgisapp_cpp_steps", 3),
+            ("incr_qgisapp_cpp_rebuild_verified", 1),
+        ],
     )
     mk("s4-dependency", [("dep_total_ms", 2_100_000)])
     mk(
@@ -346,6 +356,8 @@ def selftest(tmp: Path) -> None:
     assert "S1 cold full build (4 vCPU) | 2400 s" in v
     assert "CANNOT MEET" in v  # 2400 s > 300 s
     assert "MEETS** (best 88.0 s)" in v
+    assert "_steps" not in v  # non-timing S3 markers must not render as rows
+    assert "(best 88.0 s)" in v  # steps/verified markers must not win "best"
     assert "unity_5.cpp" in v
     assert "32 vCPU → ≥ 0.9 min" in v  # 1_800_000 ms / 32 cores = 56 s
     assert "64 vCPU → ≥ 0.5 min" in v
