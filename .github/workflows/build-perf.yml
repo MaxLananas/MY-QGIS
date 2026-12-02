@@ -199,14 +199,16 @@ jobs:
               cmake --build /root/QGIS/build-warm > /root/QGIS/results/noop_build.log 2>&1
               T4=$(date +%s%3N)
               echo "warm_noop_ms $((T4-T3))" >> /root/QGIS/results/timings.txt
-              # guard: a warm build that leans on the cache cannot approach the
-              # 5-minute bar unless hits dominate; warn loudly when they don't
-              RATE=$(awk '/^Cacheable calls:/{f=1;next} f && /^ *Hits:/{if (match($0, /\([0-9.]+%\)/)) print substr($0, RSTART+1, RLENGTH-2); exit}' /root/QGIS/results/ccache_stats.txt)
-              if [ -n "$RATE" ]; then
-                OK=$(awk -v r="$RATE" 'BEGIN{print (r>=60)?1:0}')
-                [ "$OK" = "1" ] || echo "::warning::S2 warm ccache hit rate is only ${RATE}% (<60%) — with hits this rare the warm wall cannot approach 5 min; compare ccache_config.txt with S1's and check the verbose stats" >&2
-              fi
             ' || { echo "BUILD_FAILED"; grep -aiE "error:|Error|killed" results/build_warm_1.log 2>/dev/null | tail -6 || true; exit 1; }
+          # guard: a warm build that leans on the cache cannot approach the
+          # 5-minute bar unless hits dominate; warn loudly when they do not.
+          # Computed OUTSIDE the docker single-quoted script: an awk program
+          # needs single quotes, which would terminate the docker string.
+          RATE=$(awk '/^Cacheable calls:/{f=1;next} f && /^ *Hits:/{if (match($0, /\([0-9.]+%\)/)) print substr($0, RSTART+1, RLENGTH-2); exit}' results/ccache_stats.txt 2>/dev/null)
+          if [ -n "$RATE" ]; then
+            OK=$(awk -v r="$RATE" 'BEGIN{print (r>=60)?1:0}')
+            [ "$OK" = "1" ] || echo "::warning::S2 warm ccache hit rate is only ${RATE}% (<60%) — with hits this rare the warm wall cannot approach 5 min; compare ccache_config.txt with the S1 one and check the verbose stats"
+          fi
           WALL=$(awk '/^warm_build_ms_1/{print $2}' results/timings.txt)
           python3 scripts/build-perf/analyze_ninja_log.py --mode parallel --log results/ninja_log_warm.txt \
             --wall-ms "$WALL" --json results/ninja_analysis.json --markdown results/ninja_analysis.md
@@ -269,7 +271,7 @@ jobs:
                 # total number of edges ninja executed, and verify the touched
                 # TU object was actually recompiled (an incremental timing
                 # without a verified rebuild proves nothing)
-                STEPS=$(tail -1 /root/QGIS/results/incr_$(basename $TU).log | grep -oE '\[[0-9]+/[0-9]+\]' | tail -1 | cut -d/ -f2 | tr -dc '0-9')
+                STEPS=$(tail -1 /root/QGIS/results/incr_$(basename $TU).log | grep -oE "\[[0-9]+/[0-9]+\]" | tail -1 | cut -d/ -f2 | tr -dc "0-9")
                 echo "incr_$(basename $TU)_steps ${STEPS:-unknown}" >> /root/QGIS/results/timings.txt
                 if find /root/QGIS/build-incr -name "$(basename $TU).o" -newer /root/QGIS/results/.probe_marker 2>/dev/null | grep -q .; then
                   echo "incr_$(basename $TU)_rebuild_verified 1" >> /root/QGIS/results/timings.txt
@@ -342,9 +344,9 @@ jobs:
               # prove the header-touch really fanned out: total edges executed
               # and objects newer than the probe marker (a header scenario that
               # recompiles only a handful of objects is not measuring fan-out)
-              STEPS=$(tail -1 /root/QGIS/results/build_dep.log | grep -oE '\[[0-9]+/[0-9]+\]' | tail -1 | cut -d/ -f2 | tr -dc '0-9')
+              STEPS=$(tail -1 /root/QGIS/results/build_dep.log | grep -oE "\[[0-9]+/[0-9]+\]" | tail -1 | cut -d/ -f2 | tr -dc "0-9")
               echo "dep_steps ${STEPS:-unknown}" >> /root/QGIS/results/timings.txt
-              REBUILT=$(find /root/QGIS/build-dep -name '*.o' -newer /root/QGIS/results/.probe_marker 2>/dev/null | wc -l)
+              REBUILT=$(find /root/QGIS/build-dep -name "*.o" -newer /root/QGIS/results/.probe_marker 2>/dev/null | wc -l)
               echo "dep_objects_rebuilt $REBUILT" >> /root/QGIS/results/timings.txt
               [ "${REBUILT:-0}" -gt 100 ] || echo "::warning::header-touch rebuilt only $REBUILT objects — fan-out probe did not exercise the expected scope"
               cp /root/QGIS/build-dep/.ninja_log /root/QGIS/results/ninja_log_dep.txt

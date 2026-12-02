@@ -86,6 +86,14 @@ repos:
         args: [--fix]
       - id: ruff-format
 
+  - repo: local
+    hooks:
+      - id: workflow-shell-lint
+        name: workflow-shell-lint
+        entry: python3 scripts/build-perf/lint_workflow_shell.py
+        language: system
+        files: '^\.github/workflows/.*\.yml$'
+        pass_filenames: false
   # MUST run last
   - repo: local
     hooks:
