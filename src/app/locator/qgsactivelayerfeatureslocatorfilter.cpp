@@ -212,7 +212,7 @@ void QgsActiveLayerFeaturesLocatorFilter::fetchResults( const QString &string, c
       if ( fidIterator.nextFeature( fidFeature ) )
       {
         QgsLocatorResult result;
-        result.displayString = u"Jump to feature #%1"_s.arg( mFidLookup );
+        result.displayString = tr( "Jump to feature #%1" ).arg( mFidLookup );
         mContext.setFeature( fidFeature );
         const QVariant displayValue = mDispExpression.isValid() ? mDispExpression.evaluate( &mContext ) : QVariant();
         if ( displayValue.isValid() && !displayValue.toString().isEmpty() )

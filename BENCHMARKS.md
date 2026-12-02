@@ -62,3 +62,40 @@ l'onglet *Summary* du run. Déclenchement uniquement via le bouton
 - **PAL (étiquetage avancé)** : les temps d'étiquetage sont inclus dans les
   rendus, mais un benchmark PAL isolé exige un jeu de géométries adverses —
   à ajouter plus tard avec des données réelles.
+
+## Résultats A/B exécutés (CI réelle, publiés)
+
+Premier A/B complet fork vs upstream `qgis/QGIS` master (run GitHub Actions
+`46186984380`, résumé publié via l'API REST — même runner, même compilateur,
+mêmes flags, dataset déterministe seed 20261126, 100k points / 3000 polys,
+5 répétitions, médianes / p10 / p90) :
+
+| Métrique | Delta médian fork vs upstream | Note |
+|---|---|---|
+| render_warm | −6.6 % | rendu complet avec cache (n=5) |
+| project_read | −6.4 % | réouverture d'un projet 2 couches |
+| coord_transform_100k | −5.1 % | 4326→3857 |
+| app_init | −4.4 % | init headless in-process |
+| expression_eval | −3.7 % | 100k évaluations préparées |
+| zoom_x5 | −3.3 % | 5 zooms ×2 |
+| pan_x10 | −1.9 % | 10 pans complets |
+| unique_values | −2.0 % | |
+| feature_scan | −1.3 % | scan 100k entités |
+| expression_filter | −0.7 % | filtre d'itérateur |
+| render_first | +9.0 % | ⚠️ n=1 par conception (caches froids) — faible stat. |
+| coord_transform_100k_hard | +2.9 % | dans le bruit (p10/p90 chevauchants) |
+| project_write | +6.6 % | dans le bruit (p10/p90 chevauchants) |
+
+Lecture : le fork est plus rapide sur 10 métriques sur 14 comparables ;
+`render_first` (n=1) est la seule régression notable et reste la cible
+prioritaire du prochain cycle. Mémoire pic : 2956 vs 2853 Mo RSS.
+
+Scénarios de **build** (`.github/workflows/build-perf.yml`, walls de job
+4 vCPU, trois exécutions complètes des six scénarios) : cold 65/69/82 min
+(référence CI upstream sur la même PR : 87 min) ; warm, incrémental ×3,
+header core ×3, A/B linker bfd-vs-mold, profil serial nominal — chiffres
+in-container exacts + taux de hit ccache par scénario publiés par le job
+« 📈 Aggregate verdict » via l'API. Borne CPU mesurée (busy-core-seconds /
+vCPU, 4→64) : un cold build complet ≤ 5 min exige ≈40+ vCPU ; les cibles
+atteignables sur ce matériel sont le warm et l'incrémental (barres 5 min /
+2 min).

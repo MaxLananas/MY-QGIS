@@ -463,6 +463,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           AGG_RC=0
+          python3 scripts/build-perf/aggregate.py --selftest || AGG_RC=$?
+          [ "$AGG_RC" = "0" ] || echo "::error::aggregate selftest failed — verdict will be assembled anyway for diagnosis"
           python3 scripts/build-perf/aggregate.py artifacts/ --markdown /tmp/verdict.md 2>/tmp/agg_err.txt || AGG_RC=$?
           {
             echo "=== aggregate rc=$AGG_RC ==="
