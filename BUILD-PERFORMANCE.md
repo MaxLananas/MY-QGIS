@@ -52,6 +52,22 @@ automatique si le taux de hit warm passe sous 60 %. La jambe lld de l'A/B linker
 barre 2 min incrémentale est gagnable par le lien seul (mold = cul-de-sac prouvé : ZSTD
 indéfini avec Qt6 système).
 
+## Infrastructure de vérification (toute chaîne auto-testée)
+
+- `scripts/build-perf/aggregate.py --selftest` : exécuté AVANT l'assemblage du verdict dans le job
+  aggregate ; un selftest rouge n'empêche jamais la publication du diagnostic (jamais-avortant).
+- `scripts/build-perf/lint_workflow_shell.py` (hook pre-commit `workflow-shell-lint`) : `bash -n`
+  sur chaque bloc `run:` de tous les workflows + règle zéro-single-quote dans les scripts docker
+  (une apostrophe — même dans un commentaire — re-splitte le script et tue le scénario au runtime ;
+  trois défauts de ce type, introduits par l'instrumentation elle-même, ont été attrapés avant le
+  premier run) + `--selftest` qui re-sème les deux classes de défauts.
+- Le step « Assemble the verdict » a été simulé localement de bout en bout contre un arbre
+  d'artefacts synthétique aux noms réels du workflow : rc=0, toutes les sections rendues,
+  aucun verdict faux.
+- Gardes numériques : skew d'horloge rejeté dans le parser serial (durations négatives), valeurs
+  non numériques tolérées dans `timings.txt`, verdict incrémental jugé sur la **médiane** (le
+  meilleur TU ne peut pas déclarer la barre atteinte si les rebuilds typiques la manquent).
+
 ## Verdict 5 min / 2 min (borne CPU, pas de division artificielle)
 
 La borne est `busy-core-seconds / vCPU` calculée depuis `.ninja_log` (1685 edges) — publiée par le job

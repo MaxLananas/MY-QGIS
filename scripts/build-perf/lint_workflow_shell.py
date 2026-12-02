@@ -107,16 +107,23 @@ jobs:
 
 
 def main(argv: list[str]) -> int:
-    workflows = [
-        ".github/workflows/build-perf.yml",
-        ".github/workflows/perf-bench.yml",
-    ]
     if "--selftest" in argv:
         return selftest()
+    # bash -n applies to EVERY workflow (pure syntax, cannot false-positive);
+    # the strict no-single-quote rule applies only to the files that follow
+    # the `' ||` docker terminator convention this lint owns
+    import glob
+
+    all_workflows = sorted(glob.glob(".github/workflows/*.yml"))
+    strict = {"build-perf.yml", "perf-bench.yml"}
     all_problems = []
-    for wf in workflows:
-        if os.path.exists(wf):
-            all_problems.extend(lint_file(wf))
+    for wf in all_workflows:
+        if not os.path.exists(wf):
+            continue
+        problems = lint_file(wf)
+        if os.path.basename(wf) not in strict:
+            problems = [p for p in problems if "bash -n failed" in p]
+        all_problems.extend(problems)
     for p in all_problems:
         print(f"::error::{p}" if "GITHUB_ACTIONS" in os.environ else p)
     if all_problems:
