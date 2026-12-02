@@ -16,11 +16,9 @@ name: 🏗 Build performance benchmark
 # math proves it and states the core count required.
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/build-perf.yml'
-      - 'scripts/build-perf/**'
-      - 'scripts/qgis-fastbuild.sh'
+  # manual only: the full scenario matrix burns hours of billable runner
+  # time — a paths-triggered launch on every measurement-script edit is a
+  # cost violation (measured: three auto-launches during one editing session)
   workflow_dispatch: {}
 
 concurrency:

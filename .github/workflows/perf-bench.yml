@@ -13,13 +13,9 @@ concurrency:
   cancel-in-progress: false
 
 on:
-  # Runs automatically ONLY when a PR touches the perf files themselves
-  # (no cost otherwise); A/B comparison is on by default in that case.
-  pull_request:
-    paths:
-      - 'scripts/perf/**'
-      - 'scripts/bench-build.sh'
-      - '.github/workflows/perf-bench.yml'
+  # manual only: an A/B run is a ~5-hour billable runner engagement — it must
+  # never auto-launch because an edit touched the perf scripts (the A/B is
+  # run deliberately at decision points via the workflow_dispatch button)
   workflow_dispatch:
     inputs:
       features:
