@@ -627,10 +627,15 @@ def main():
             json.dump(result, f, indent=2)
 
     if args.markdown:
+
+        def md_escape(value):
+            # pipes inside a cell would silently split the published table
+            return str(value).replace("|", "\\|")
+
         with open(args.markdown, "w") as f:
             f.write(
                 "# QGIS performance benchmark%s\n\n"
-                % (" — " + args.label if args.label else "")
+                % (" — " + md_escape(args.label) if args.label else "")
             )
             f.write(
                 "| Metric | Median (s) | p10 (s) | p90 (s) | Best (s) | n | Note |\n|---|---|---|---|---|---|---|\n"
@@ -639,13 +644,13 @@ def main():
                 f.write(
                     "| %s | %s | %s | %s | %s | %d | %s |\n"
                     % (
-                        r["name"],
+                        md_escape(r["name"]),
                         r["median_s"],
                         r.get("p10_s", "-"),
                         r.get("p90_s", "-"),
                         r["best_s"],
                         r["n"],
-                        r["note"],
+                        md_escape(r["note"]),
                     )
                 )
             f.write(
