@@ -62,6 +62,20 @@ def read_ccache(scen_dir: Path, filename: str = "ccache_stats.txt") -> dict:
     return out
 
 
+def read_ccache_config(scen_dir: Path) -> dict:
+    """Parse `ccache -p` output saved as ccache_config.txt ("key = value")."""
+    out = {}
+    p = scen_dir / "ccache_config.txt"
+    if not p.exists():
+        return out
+    for line in p.read_text(errors="replace").splitlines():
+        if "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        out[key.strip()] = value.strip()
+    return out
+
+
 def fmt_ms(v) -> str:
     if isinstance(v, int):
         return f"{v / 1000:.0f} s" if v >= 90_000 else f"{v / 1000:.1f} s"
@@ -137,6 +151,48 @@ def build_verdict(art_root: Path) -> str:
             lines.append(f"| {label} | (not captured) | — | — | — | — |")
     lines.append("")
 
+    # S2 warm detail: the restored cache's own stats (producer side) and the
+    # hit rate of EACH warm pass — the mystery "warm wall ≈ cold" can only be
+    # resolved by these numbers, and the verdict REST is the readable channel
+    s2dir = art_root / "results-s2-warm"
+    sub = []
+    for fname, lbl in (
+        ("ccache_stats_restored.txt", "S2 restored (S1 producer stats)"),
+        ("ccache_stats_run1.txt", "S2 pass 1"),
+        ("ccache_stats_run2.txt", "S2 pass 2"),
+    ):
+        stx = read_ccache(s2dir, fname)
+        if stx:
+            sub.append(
+                f"| {lbl} | {stx['cacheable']} | {stx['hits']} | {stx['misses']} | "
+                f"{stx['hit_rate_pct']}% | {stx.get('cache_gb', '?')} GB |"
+            )
+    if sub:
+        lines.append("S2 warm detail (restored producer stats + per-pass hit rates):")
+        lines.append("")
+        lines.append("| Pass | Cacheable | Hits | Misses | Hit rate | Cache size |")
+        lines.append("|---|---|---|---|---|---|")
+        lines.extend(sub)
+        lines.append("")
+
+    # config drift between producer (S1) and consumer (S2): a differing
+    # hash_dir/sloppiness/compiler_check invalidates every cache entry
+    cfg1 = read_ccache_config(art_root / "results-s1-cold")
+    cfg2 = read_ccache_config(art_root / "results-s2-warm")
+    if cfg1 and cfg2:
+        keys = ("sloppiness", "hash_dir", "compiler_check", "cache_dir")
+        diffs = [k for k in keys if cfg1.get(k) != cfg2.get(k)]
+        if diffs:
+            detail = "; ".join(f"{k}: '{cfg1.get(k)}' → '{cfg2.get(k)}'" for k in diffs)
+            lines.append(
+                f"**⚠️ ccache config drift S1→S2: {', '.join(diffs)}** ({detail})."
+            )
+        else:
+            lines.append(
+                "**ccache config drift S1→S2: NONE** (sloppiness/hash_dir/compiler_check/cache_dir identical)."
+            )
+        lines.append("")
+
     try:
         na = json.loads(
             (art_root / "results-s1-cold" / "ninja_analysis.json").read_text()
@@ -147,7 +203,7 @@ def build_verdict(art_root: Path) -> str:
             f"**Cold build busy core-seconds: {busy / 1000:.0f}** (sum over all ninja edges)."
         )
         lines.append("Wall-time floor = busy / cores, ignoring serial gaps:")
-        for c in (4, 8, 16, 32, 64):
+        for c in (4, 8, 16, 32, 64, 128):
             lines.append(f"- {c} vCPU → ≥ {busy / 1000 / c / 60:.1f} min")
         if cb:
             lines.append(
@@ -226,6 +282,32 @@ def selftest(tmp: Path) -> None:
             {"busy_ms": 1_800_000, "edges": 1685, "efficiency": 3.4, "max_ms": 42_000}
         )
     )
+    # S2 detail: producer stats as restored + per-pass hit rates + config
+    (tmp / "results-s2-warm" / "ccache_stats_restored.txt").write_text(
+        "Cacheable calls:  1700 / 1700 (100%)\n"
+        "  Hits:               0 / 1700 (0.00%)\n"
+        "  Misses:          1700\n"
+        "Cache size (GB):     4.9\n"
+    )
+    (tmp / "results-s2-warm" / "ccache_stats_run1.txt").write_text(
+        "Cacheable calls:  1685 / 1690 (99.70%)\n"
+        "  Hits:            1684 / 1685 (99.94%)\n"
+        "  Misses:             1\n"
+        "Cache size (GB):     4.9\n"
+    )
+    (tmp / "results-s2-warm" / "ccache_stats_run2.txt").write_text(
+        "Cacheable calls:  1690 / 1690 (100%)\n"
+        "  Hits:            1690 / 1690 (100%)\n"
+        "  Misses:             0\n"
+        "Cache size (GB):     4.9\n"
+    )
+    for scen in ("results-s1-cold", "results-s2-warm"):
+        (tmp / scen / "ccache_config.txt").write_text(
+            "cache_dir = /root/.ccache\n"
+            "sloppiness = pch_defines,time_macros,include_file_mtime,include_file_ctime\n"
+            "hash_dir = false\n"
+            "compiler_check = content\n"
+        )
     s0 = tmp / "results-s0-serial"
     s0.mkdir()
     s0.joinpath("ninja_analysis.json").write_text(
@@ -248,6 +330,10 @@ def selftest(tmp: Path) -> None:
     assert (
         "| S2 warm | 1685 | 1680 | 5 | 99.7% | 4.2 GB |" in v
     )  # P1 verification table
+    assert "| S2 pass 1 | 1685 | 1684 | 1 | 99.94% | 4.9 GB |" in v
+    assert "S2 restored (S1 producer stats)" in v
+    assert "ccache config drift S1→S2: NONE" in v
+    assert "128 vCPU → ≥ 0.2 min" in v
     assert "Critical-path lower bound (slowest single edge): 42000 ms" in v
 
 
