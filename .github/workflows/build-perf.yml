@@ -69,6 +69,7 @@ jobs:
               ccache --set-config sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime
               ccache --set-config hash_dir=false
               ccache --set-config compiler_check=content && ccache -z
+              ccache -p > /root/QGIS/results/ccache_config.txt 2>&1
               echo "nproc=$(nproc)" >> /root/QGIS/results/env.txt
               T0=$(date +%s%3N)
               cmake -S /root/QGIS -B /root/QGIS/build-cold $BASE_FLAGS > /root/QGIS/results/configure.log 2>&1
@@ -164,6 +165,12 @@ jobs:
               ccache --set-config sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime
               ccache --set-config hash_dir=false
               ccache --set-config compiler_check=content
+              # record the exact restored configuration and stats BEFORE the
+              # reset: any drift between S1 (producer) and S2 (consumer) is
+              # visible in the artifacts, per-run stats expose the real hit
+              # rate of each pass (a restored cache is not an effective cache)
+              ccache -p > /root/QGIS/results/ccache_config.txt 2>&1
+              ccache -s > /root/QGIS/results/ccache_stats_restored.txt 2>&1 || true
               ccache -z
               for i in 1 2; do
                 rm -rf /root/QGIS/build-warm
@@ -175,9 +182,18 @@ jobs:
                 echo "warm_total_ms_$i $((T2-T0))" >> /root/QGIS/results/timings.txt
                 echo "warm_configure_ms_$i $((T1-T0))" >> /root/QGIS/results/timings.txt
                 echo "warm_build_ms_$i $((T2-T1))" >> /root/QGIS/results/timings.txt
+                ccache -s > /root/QGIS/results/ccache_stats_run${i}.txt 2>&1 || true
                 if [ $i -eq 1 ]; then cp /root/QGIS/build-warm/.ninja_log /root/QGIS/results/ninja_log_warm.txt; fi
               done
               ccache -s > /root/QGIS/results/ccache_stats.txt
+              ccache -x > /root/QGIS/results/ccache_stats_verbose.txt 2>&1 || true
+              # guard: a warm build that leans on the cache cannot approach the
+              # 5-minute bar unless hits dominate; warn loudly when they don't
+              RATE=$(awk '/^Cacheable calls:/{f=1;next} f && /^ *Hits:/{if (match($0, /\([0-9.]+%\)/)) print substr($0, RSTART+1, RLENGTH-2); exit}' /root/QGIS/results/ccache_stats.txt)
+              if [ -n "$RATE" ]; then
+                OK=$(awk -v r="$RATE" 'BEGIN{print (r>=60)?1:0}')
+                [ "$OK" = "1" ] || echo "::warning::S2 warm ccache hit rate is only ${RATE}% (<60%) — with hits this rare the warm wall cannot approach 5 min; compare ccache_config.txt with S1's and check the verbose stats" >&2
+              fi
             ' || { echo "BUILD_FAILED"; grep -aiE "error:|Error|killed" results/build_warm_1.log 2>/dev/null | tail -6 || true; exit 1; }
           WALL=$(awk '/^warm_build_ms_1/{print $2}' results/timings.txt)
           python3 scripts/build-perf/analyze_ninja_log.py --mode parallel --log results/ninja_log_warm.txt \

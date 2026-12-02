@@ -21,6 +21,19 @@ mesurés sur deux runs complets (46167333669, 46182898935) :
 
 Référence externe : le job `build` upstream (Docker, même PR) = **87 min** (run 46046084501).
 
+### Mystère S2 (warm ≈ cold malgré le cache restauré) — hypothèses mesurables
+
+Un mur warm de ~70 min sur un cache restauré n'implique PAS un cache inefficace : **un hit ccache
+n'est pas gratuit** — il copie l'objet compilé depuis le cache (5 G d'objets sur un disque de runner),
+et ~1700 edges à ~0,2-0,5 s de copie/PLAT chacun coûtent déjà des dizaines de minutes à 4 vCPU, même à
+99 % de hits. Les données décisives sont maintenant collectées par le scénario lui-même :
+`ccache_config.txt` (config restaurée, comparée à S1 — drift de hash/sloppiness visible),
+`ccache_stats_restored.txt` (état à l'arrivée), `ccache_stats_run1/2.txt` (taux de hit **par run**),
+`ccache_stats_verbose.txt` (hits directs vs prétraités) + garde automatique d'alerte si le taux final
+< 60 %. Si le taux est haut et le mur long malgré tout ⇒ le coût I/O des hits domine ⇒ aucune barre
+5 min n'est atteignable sur ce matériel quelle que soit l'efficacité du cache, et la borne
+busy-core-seconds du verdict en porte la preuve.
+
 ## Verdict 5 min / 2 min (borne CPU, pas de division artificielle)
 
 La borne est `busy-core-seconds / vCPU` calculée depuis `.ninja_log` (1685 edges) — publiée par le job
