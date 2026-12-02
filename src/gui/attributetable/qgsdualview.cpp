@@ -937,7 +937,10 @@ void QgsDualView::viewWillShowContextMenu( QMenu *menu, const QModelIndex &maste
   QgsVectorLayer *vlSql = mFilterModel->layer();
   if ( vlSql && !vlSql->selectedFeatureIds().isEmpty() )
   {
-    const int sqlFieldIdx = masterIndex.data( static_cast<int>( QgsAttributeTableModel::CustomRole::FieldIndex ) ).toInt();
+    // must not default to 0 on an invalid role (non-field column would
+    // silently build the clause for the first field)
+    const QVariant sqlFieldIdxVar = masterIndex.data( static_cast<int>( QgsAttributeTableModel::CustomRole::FieldIndex ) );
+    const int sqlFieldIdx = sqlFieldIdxVar.isValid() ? sqlFieldIdxVar.toInt() : -1;
     if ( sqlFieldIdx >= 0 && sqlFieldIdx < vlSql->fields().count() )
     {
       const QString sqlFieldName = vlSql->fields().at( sqlFieldIdx ).name();

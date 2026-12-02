@@ -244,7 +244,7 @@ jobs:
             if [ -f perf-results/bench-fork.md ]; then
               cat perf-results/bench-fork.md
             else
-              echo "Fork benchmark did not complete — check the build+run logs."
+              echo "Fork benchmark did not complete — diagnosis below."
             fi
             if [ -f perf-results/bench-reference.md ]; then
               echo ""
@@ -255,6 +255,18 @@ jobs:
               echo "### Fork delta vs reference (median)"
               echo ""
               python3 scripts/perf/ab_summary.py perf-results/bench-fork.json perf-results/bench-reference.json
+            fi
+            # a failure must leave a diagnosable REST summary, never a bare
+            # one-liner: last failing command + extracted error lines + log tail
+            if [ -f perf-results/lastcmd.txt ] || [ -f perf-results/errors.txt ]; then
+              echo ""
+              echo "### 🔥 Failure diagnosis"
+              echo ""
+              echo '```'
+              cat perf-results/lastcmd.txt 2>/dev/null || true
+              cat perf-results/errors.txt 2>/dev/null || true
+              tail -c 1200 perf-results/buildlog.txt 2>/dev/null || true
+              echo '```'
             fi
           } | tee /tmp/ab-summary.md >> "$GITHUB_STEP_SUMMARY"
 

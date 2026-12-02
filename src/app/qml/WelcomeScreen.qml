@@ -203,15 +203,26 @@ Item {
                   projectSearchField.focus = false;
                 }
                 Keys.onReturnPressed: {
-                  // open the first matching project directly from the keyboard
+                  // open the first matching project directly from the keyboard —
+                  // resolved against MODEL data: ListView.itemAtIndex returns null
+                  // for delegates it never materialized, which would silently skip
+                  // real matches (consistency: delegate matches on Title or
+                  // NativePath || ProjectPath, opens via ProjectPath)
+                  const query = projectSearchField.text.toLowerCase();
+                  if ( query.length <= 1 )
+                    return;
                   for ( let i = 0; i < recentProjectsModel.rowCount(); ++i )
                   {
-                    const firstMatch = matchesList.itemAtIndex( i );
-                    if ( firstMatch && firstMatch.isMatch && firstMatch.Exists )
-                    {
-                      firstMatch.activate();
-                      return;
-                    }
+                    const idx = recentProjectsModel.index( i, 0 );
+                    const title = ( recentProjectsModel.data( idx, Qt.UserRole + 1 ) || "" ).toString().toLowerCase();
+                    const path = ( recentProjectsModel.data( idx, Qt.UserRole + 3 ) || recentProjectsModel.data( idx, Qt.UserRole + 2 ) || "" ).toString().toLowerCase();
+                    if ( !title.includes( query ) && !path.includes( query ) )
+                      continue;
+                    if ( !recentProjectsModel.data( idx, Qt.UserRole + 4 ) )
+                      continue;
+                    welcomeScreenController.openProject( recentProjectsModel.data( idx, Qt.UserRole + 2 ) );
+                    welcomeScreenController.hideScene();
+                    return;
                   }
                 }
               }

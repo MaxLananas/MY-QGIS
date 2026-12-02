@@ -48,6 +48,7 @@ import random
 import statistics
 import sys
 import time
+import traceback
 
 # --------------------------------------------------------------------------- #
 # QGIS bootstrap (headless)
@@ -99,6 +100,13 @@ def generate_sample_data(data_dir: str, n_points: int, n_polys: int) -> dict:
 
     # ---------------- points -------------------------------------------------
     pts_path = os.path.join(data_dir, "bench_points.gpkg")
+    if os.path.exists(pts_path) and os.path.getsize(pts_path) > 0:
+        # a previously generated file must actually contain the expected
+        # features: a truncated write (killed run, full disk) would otherwise
+        # poison every later metric instead of failing fast here
+        check = QgsVectorLayer(pts_path, "check_points", "ogr")
+        if not check.isValid() or check.featureCount() < n_points:
+            os.remove(pts_path)
     if not os.path.exists(pts_path):
         layer = QgsVectorLayer("Point?crs=EPSG:4326", "bench_points_src", "memory")
         pr = layer.dataProvider()
@@ -136,6 +144,10 @@ def generate_sample_data(data_dir: str, n_points: int, n_polys: int) -> dict:
 
     # ---------------- polygons -----------------------------------------------
     poly_path = os.path.join(data_dir, "bench_polys.gpkg")
+    if os.path.exists(poly_path) and os.path.getsize(poly_path) > 0:
+        check = QgsVectorLayer(poly_path, "check_polys", "ogr")
+        if not check.isValid() or check.featureCount() < n_polys:
+            os.remove(poly_path)
     if not os.path.exists(poly_path):
         layer = QgsVectorLayer("Polygon?crs=EPSG:4326", "bench_polys_src", "memory")
         pr = layer.dataProvider()
@@ -652,4 +664,11 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception:
+        # full traceback on stderr (captured by CI diagnostics) + non-zero exit
+        traceback.print_exc()
+        sys.exit(1)

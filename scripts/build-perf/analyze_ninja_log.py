@@ -227,6 +227,9 @@ def main(argv) -> int:
             f.write("\nTop slowest edges:\n\n")
             for i, t in enumerate(s.get("top", []), 1):
                 name = t["cmd"] if t["cmd"] else "(hash-only)"
+                # commands are arbitrary shell text: cap length and neutralize
+                # backticks so they cannot break the markdown code spans
+                name = name[:160].replace("`", "'")
                 f.write(f"{i}. {t['ms']} ms [{t['phase']}] `{name}`\n")
     print(json.dumps({k: v for k, v in payload.items() if k != "top"}))
     return 0
