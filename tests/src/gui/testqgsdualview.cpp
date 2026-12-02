@@ -14,6 +14,7 @@
  ***************************************************************************/
 
 
+#include <algorithm>
 #include <memory>
 
 #include "attributetable/qgsattributetableview.h"
@@ -26,6 +27,7 @@
 #include "qgsattributeform.h"
 #include "qgsattributeformeditorwidget.h"
 #include "qgsattributetablefiltermodel.h"
+#include "qgsexpression.h"
 #include "qgsfeature.h"
 #include "qgsfeatureiterator.h"
 #include "qgsfeaturelistmodel.h"
@@ -36,6 +38,8 @@
 #include "qgsvectorlayer.h"
 #include "qgsvectorlayercache.h"
 
+#include <QClipboard>
+#include <QMenu>
 #include <QString>
 
 using namespace Qt::StringLiterals;
@@ -59,6 +63,7 @@ class TestQgsDualView : public QObject
     void testData();
     void testAttributeTableConfig();
     void testFilterSelected();
+    void testCopySqlIn();
 
     void testSelectAll();
 
@@ -180,6 +185,77 @@ void TestQgsDualView::testFilterSelected()
   // select none
   mPointsLayer->removeSelection();
   QCOMPARE( mDualView->tableView()->model()->rowCount(), 0 );
+}
+
+void TestQgsDualView::testCopySqlIn()
+{
+  // deterministic selection: the two lowest feature ids
+  QList<QgsFeatureId> ids;
+  QgsFeature feature;
+  QgsFeatureIterator it = mPointsLayer->getFeatures( QgsFeatureRequest() );
+  while ( it.nextFeature( feature ) )
+    ids << feature.id();
+  QVERIFY( ids.size() >= 2 );
+  std::sort( ids.begin(), ids.end() );
+  const QList<QgsFeatureId> selected = ids.mid( 0, 2 );
+  mPointsLayer->selectByIds( qgis::listToSet( selected ) );
+
+  // locate the master-model column of the first field through its role
+  QgsAttributeTableModel *master = mDualView->masterModel();
+  int fieldCol = -1;
+  for ( int c = 0; c < master->columnCount(); ++c )
+  {
+    const QVariant v = master->index( 0, c ).data( static_cast<int>( QgsAttributeTableModel::CustomRole::FieldIndex ) );
+    if ( v.isValid() && v.toInt() == 0 )
+    {
+      fieldCol = c;
+      break;
+    }
+  }
+  QVERIFY( fieldCol >= 0 );
+
+  // expected clause parts: provider-side values of field 0 for the selection
+  const QString fieldName = mPointsLayer->fields().at( 0 ).name();
+  QStringList expected;
+  QgsFeatureRequest request;
+  request.setFilterFids( qgis::listToSet( selected ) );
+  request.setSubsetOfAttributes( QgsAttributeList() << 0 );
+  QgsFeatureIterator valueIt = mPointsLayer->getFeatures( request );
+  while ( valueIt.nextFeature( feature ) )
+    expected << QgsExpression::quotedValue( feature.attribute( 0 ) ).toString();
+  QVERIFY( !expected.isEmpty() );
+
+  QMenu menu;
+  mDualView->viewWillShowContextMenu( &menu, master->index( 0, fieldCol ) );
+  QAction *sqlAction = nullptr;
+  const QList<QAction *> actions = menu.actions();
+  for ( QAction *action : actions )
+  {
+    if ( action->text().contains( u"SQL IN"_s ) )
+    {
+      sqlAction = action;
+      break;
+    }
+  }
+  QVERIFY( sqlAction );
+  QVERIFY( sqlAction->text().contains( fieldName ) );
+  sqlAction->trigger();
+
+  const QString clip = QApplication::clipboard()->text();
+  QVERIFY( clip.startsWith( QgsExpression::quotedColumnRef( fieldName ) + u" IN ("_s ) );
+  for ( const QString &value : expected )
+    QVERIFY( clip.contains( value ) );
+  QVERIFY( clip.endsWith( ')'_L1 ) );
+
+  // with no selection the action must not be offered
+  mPointsLayer->removeSelection();
+  QMenu menuNoSelection;
+  mDualView->viewWillShowContextMenu( &menuNoSelection, master->index( 0, fieldCol ) );
+  const QList<QAction *> actionsNoSelection = menuNoSelection.actions();
+  for ( QAction *action : actionsNoSelection )
+    QVERIFY( !action->text().contains( u"SQL IN"_s ) );
+
+  mPointsLayer->selectByIds( qgis::listToSet( selected ) );
 }
 
 void TestQgsDualView::testSelectAll()
