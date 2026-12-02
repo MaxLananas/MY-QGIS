@@ -239,9 +239,16 @@ void TestQgsDualView::testCopySqlIn()
   }
   QVERIFY( sqlAction );
   QVERIFY( sqlAction->text().contains( fieldName ) );
+
+  // QGSTEST_MAIN creates the application with GUI disabled: on platforms
+  // without a usable clipboard service the test cannot verify the copy and
+  // must skip instead of dereferencing null
+  QClipboard *clipboard = QApplication::clipboard();
+  if ( !clipboard )
+    QSKIP( "no clipboard service on this platform" );
   sqlAction->trigger();
 
-  const QString clip = QApplication::clipboard()->text();
+  const QString clip = clipboard->text();
   QVERIFY( clip.startsWith( QgsExpression::quotedColumnRef( fieldName ) + u" IN ("_s ) );
   for ( const QString &value : expected )
     QVERIFY( clip.contains( value ) );
