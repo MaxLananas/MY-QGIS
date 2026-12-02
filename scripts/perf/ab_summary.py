@@ -65,6 +65,21 @@ def main(argv: list[str]) -> int:
         )
     print()
     print("~ = p10/p90 intervals overlap (within noise); n = samples per side.")
+
+    # fork-only metrics (present in the fork run, absent from the reference
+    # JSON) must stay visible — silently dropping them hides what was measured
+    fork_only = sorted(name for name in fork_rows if name not in ref_rows)
+    if fork_only:
+        print()
+        print("| Metric | Reference (s) | Fork (s) | n ref/fork | Delta |")
+        print("|---|---|---|---|---|")
+        for name in fork_only:
+            fork = fork_rows[name]
+            if fork.get("median_s"):
+                print(
+                    f"| {name} | — (not measured in reference) | {fork['median_s']:.4f} | "
+                    f"—/{fork.get('n', '—')} | — |"
+                )
     return 0
 
 
