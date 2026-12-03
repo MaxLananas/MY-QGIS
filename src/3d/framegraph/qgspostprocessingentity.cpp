@@ -28,14 +28,10 @@
 #include <Qt3DCore/QAttribute>
 #include <Qt3DCore/QBuffer>
 #include <Qt3DCore/QGeometry>
-#include <Qt3DRender/QCamera>
-#include <Qt3DRender/QDepthTest>
 #include <Qt3DRender/QDepthTest>
 #include <Qt3DRender/QGeometryRenderer>
 #include <Qt3DRender/QGraphicsApiFilter>
-#include <Qt3DRender/QLayer>
 #include <Qt3DRender/QMaterial>
-#include <Qt3DRender/QParameter>
 #include <Qt3DRender/QParameter>
 #include <Qt3DRender/QTechnique>
 

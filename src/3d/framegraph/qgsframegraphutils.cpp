@@ -17,10 +17,7 @@
 
 #include <QMetaEnum>
 #include <QString>
-#include <Qt3DCore/QEntity>
-#include <Qt3DCore/QNode>
 #include <Qt3DExtras/QTextureMaterial>
-#include <Qt3DRender/QFrameGraphNode>
 #include <Qt3DRender/QAbstractTexture>
 #include <Qt3DRender/QBlendEquation>
 #include <Qt3DRender/QBlendEquationArguments>

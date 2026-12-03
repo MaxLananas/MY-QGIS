@@ -17,37 +17,39 @@
 #define QGSFRAMEGRAPH_H
 
 #include <map>
-#include <memory>
 
 #include "qgis_3d.h"
 #include "qgsabstractrenderview.h"
 
-#include <QList>
 #include <QSize>
-#include <QSurface>
-#include <QVector3D>
-#include <Qt3DCore/QEntity>
-
-// Qt3D render nodes are used exclusively through pointers here: forward
-// declarations keep this header cheap to parse for every including TU —
-// the concrete headers live in qgsframegraph.cpp
+#include <QWindow>
+#include <Qt3DRender/QBlitFramebuffer>
+#include <Qt3DRender/QCamera>
+#include <Qt3DRender/QCameraSelector>
+#include <Qt3DRender/QClearBuffers>
+#include <Qt3DRender/QCullFace>
+#include <Qt3DRender/QDebugOverlay>
+#include <Qt3DRender/QDepthTest>
+#include <Qt3DRender/QFrustumCulling>
+#include <Qt3DRender/QLayer>
+#include <Qt3DRender/QLayerFilter>
+#include <Qt3DRender/QParameter>
+#include <Qt3DRender/QPolygonOffset>
+#include <Qt3DRender/QRenderCapture>
+#include <Qt3DRender/QRenderPassFilter>
+#include <Qt3DRender/QRenderStateSet>
+#include <Qt3DRender/QRenderSurfaceSelector>
+#include <Qt3DRender/QRenderTarget>
+#include <Qt3DRender/QRenderTargetSelector>
+#include <Qt3DRender/QTexture>
+#include <Qt3DRender/QViewport>
 
 #define SIP_NO_FILE
 
 namespace Qt3DRender
 {
-  class QBlitFramebuffer;
-  class QCamera;
-  class QClearBuffers;
-  class QFrameGraphNode;
-  class QParameter;
-  class QRenderCapture;
   class QRenderCaptureReply;
-  class QRenderPassFilter;
-  class QRenderSurfaceSelector;
-  class QTexture2D;
-  class QViewport;
-} //namespace Qt3DRender
+}
 
 class Qgs3DMapSettings;
 class QgsAmbientOcclusionRenderView;

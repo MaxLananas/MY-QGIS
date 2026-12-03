@@ -16,23 +16,25 @@
 #ifndef QGSFRAMEGRAPH_UTILS_H
 #define QGSFRAMEGRAPH_UTILS_H
 
-#include <QString>
-#include <QStringList>
-
-// The framegraph dump helpers only handle Qt3D nodes through pointers:
-// forward declarations keep this header cheap to parse — the concrete
-// headers live in qgsframegraphutils.cpp
-namespace Qt3DCore
-{
-  class QEntity;
-  class QNode;
-} //namespace Qt3DCore
-
-namespace Qt3DRender
-{
-  class QAbstractTexture;
-  class QFrameGraphNode;
-} //namespace Qt3DRender
+#include <QWindow>
+#include <Qt3DRender/QCamera>
+#include <Qt3DRender/QCameraSelector>
+#include <Qt3DRender/QClearBuffers>
+#include <Qt3DRender/QCullFace>
+#include <Qt3DRender/QDebugOverlay>
+#include <Qt3DRender/QDepthTest>
+#include <Qt3DRender/QFrustumCulling>
+#include <Qt3DRender/QLayer>
+#include <Qt3DRender/QLayerFilter>
+#include <Qt3DRender/QParameter>
+#include <Qt3DRender/QPolygonOffset>
+#include <Qt3DRender/QRenderCapture>
+#include <Qt3DRender/QRenderStateSet>
+#include <Qt3DRender/QRenderSurfaceSelector>
+#include <Qt3DRender/QRenderTarget>
+#include <Qt3DRender/QRenderTargetSelector>
+#include <Qt3DRender/QTexture>
+#include <Qt3DRender/QViewport>
 
 #define SIP_NO_FILE
 
