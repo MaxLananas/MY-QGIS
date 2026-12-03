@@ -292,7 +292,7 @@ void TestQgsAppLocatorFilters::testFidJump()
 
   // two features match the display expression ("second", "second again"):
   // canceling the fetch after the first result must stop it at exactly one
-  results = gatherResults( &filter, u"ond"_s, context, 1 );
+  results = gatherResults( &filter, u"ond"_s, context, 1 ); //#spellok
   QCOMPARE( results.count(), 1 );
 
   QgsProject::instance()->removeAllMapLayers();
@@ -305,7 +305,7 @@ void TestQgsAppLocatorFilters::testFidJump()
   // a canceled search leaves the display-title iterator HALF-CONSUMED; after
   // the layers are gone the stale snapshot iterator must never be resumed —
   // prepare() resets it on every early return
-  results = gatherResults( &filter, u"ond"_s, context );
+  results = gatherResults( &filter, u"ond"_s, context ); //#spellok
   QCOMPARE( results.count(), 0 );
 }
 
