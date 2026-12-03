@@ -38,6 +38,7 @@
 #include "qgsvectorlayer.h"
 #include "qgsvectorlayercache.h"
 
+#include <QApplication>
 #include <QClipboard>
 #include <QMenu>
 #include <QString>
