@@ -16,8 +16,8 @@ the verdict logic end-to-end.
 
 import argparse
 import json
-import statistics
 import re
+import statistics
 import sys
 from pathlib import Path
 
