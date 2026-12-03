@@ -704,9 +704,25 @@ Item {
                 MenuItem {
                   text: qsTr("Use Template")
                   onClicked: {
-                    const delegate = templateProjectsListView.itemAtIndex( templateProjectsMenu.templateIndex );
-                    if ( delegate )
-                      delegate.activate();
+                    // resolve against MODEL data: ListView.itemAtIndex returns
+                    // null for delegates it never materialized (the list can
+                    // scroll between menu open and click), which would
+                    // silently do nothing — same discipline as the other menus
+                    const idx = templateProjectsModel.index( templateProjectsMenu.templateIndex, 0 );
+                    const type = templateProjectsModel.data( idx, Qt.UserRole + 1 );
+                    switch ( type ) {
+                    case TemplateProjectsModel.TemplateType.Blank:
+                      welcomeScreenController.createBlankProject();
+                      break;
+                    case TemplateProjectsModel.TemplateType.Basemap:
+                      welcomeScreenController.createProjectFromBasemap();
+                      break;
+                    default: {
+                      const nativePath = ( templateProjectsModel.data( idx, Qt.UserRole + 4 ) || "" ).toString();
+                      welcomeScreenController.createProjectFromTemplate( nativePath );
+                    }
+                    }
+                    welcomeScreenController.hideScene();
                   }
                   background: Rectangle {
                     implicitWidth: 200
