@@ -479,9 +479,17 @@ Item {
                   visible: enabled
                   height: enabled ? implicitHeight : 0
                   onClicked: {
-                    const delegate = recentProjectsListView.itemAtIndex( recentProjectsMenu.projectIndex );
-                    if ( delegate )
-                      delegate.activate();
+                    // resolve against MODEL data: ListView.itemAtIndex returns
+                    // null for delegates it never materialized (the list can
+                    // scroll between menu open and click), which would
+                    // silently do nothing
+                    const idx = recentProjectsModel.index( recentProjectsMenu.projectIndex, 0 );
+                    const path = ( recentProjectsModel.data( idx, Qt.UserRole + 2 ) || "" ).toString();
+                    if ( path )
+                    {
+                      welcomeScreenController.openProject( path );
+                      welcomeScreenController.hideScene();
+                    }
                   }
                   background: Rectangle {
                     implicitWidth: 200
