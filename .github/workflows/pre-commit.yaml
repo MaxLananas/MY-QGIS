@@ -14,6 +14,7 @@ jobs:
       pull-requests: write
       contents: write
       issues: write
+      checks: write
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -50,6 +51,24 @@ jobs:
             pre-commit run --files ${MODIFIED_FILES[@]} || (echo "Differences:" && git diff && echo "pre-commit failed. Attempting to auto-fix..." && exit 1)
         env:
           GITHUB_EVENT_PULL_REQUEST_BASE_REF: ${{ github.event.pull_request.base.ref }}
+
+      - name: Publish diagnosis to the REST check-run summary
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # the log is unreadable from the API; the check-run summary is the
+          # only reliable diagnostic channel (fork convention)
+          JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[0].id')
+          CR_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID" --jq '.check_run_url' | awk -F/ '{print $NF}')
+          {
+            echo "=== files the hooks modified (git status) ==="
+            git status --short || true
+            echo "=== diff the hooks produced ==="
+            git diff | head -300 || true
+          } > /tmp/pc_diag.txt
+          jq -n --rawfile s /tmp/pc_diag.txt '{output: {title: "pre-commit failure diagnosis", summary: $s}}' > /tmp/pc_patch.json
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CR_ID" --input /tmp/pc_patch.json >/dev/null || true
 
       - name: Commit fixes
         if: failure()
