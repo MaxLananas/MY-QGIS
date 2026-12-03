@@ -48,7 +48,13 @@ jobs:
               exit 1
             fi
             echo "Modified files: ${MODIFIED_FILES[@]}"
-            pre-commit run --files ${MODIFIED_FILES[@]} || (echo "Differences:" && git diff && echo "pre-commit failed. Attempting to auto-fix..." && exit 1)
+            pre-commit run --files ${MODIFIED_FILES[@]} > /tmp/pc_output.txt 2>&1 || {
+              cat /tmp/pc_output.txt
+              echo "Differences:"
+              git diff
+              exit 1
+            }
+            cat /tmp/pc_output.txt
         env:
           GITHUB_EVENT_PULL_REQUEST_BASE_REF: ${{ github.event.pull_request.base.ref }}
 
@@ -62,6 +68,8 @@ jobs:
           JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[0].id')
           CR_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID" --jq '.check_run_url' | awk -F/ '{print $NF}')
           {
+            echo "=== pre-commit output (failing hook + message) ==="
+            cat /tmp/pc_output.txt 2>/dev/null || echo "(output missing)"
             echo "=== files the hooks modified (git status) ==="
             git status --short || true
             echo "=== diff the hooks produced ==="
