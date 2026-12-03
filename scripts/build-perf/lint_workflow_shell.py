@@ -115,7 +115,9 @@ def main(argv: list[str]) -> int:
     import glob
 
     all_workflows = sorted(
-        set(glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml"))
+        set(
+            glob.glob(".github/workflows/*.yml") + glob.glob(".github/workflows/*.yaml")
+        )
     )
     strict = {"build-perf.yml", "perf-bench.yml"}
     all_problems = []
