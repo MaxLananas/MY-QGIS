@@ -53,6 +53,7 @@
 #include <Qt3DLogic/QFrameAction>
 #include <Qt3DRender/QRenderSettings>
 #include <QtMath>
+#include <limits>
 
 using namespace Qt::StringLiterals;
 
@@ -978,6 +979,12 @@ float Qgs3DUtils::screenSpaceError( float epsilon, float distance, int screenSiz
    *       \|/    angle = field of view
    *       camera
    */
+  // camera exactly at the object: the divisor would be zero and the NaN/inf
+  // result would poison the chunk scheduler (NaN comparisons are always
+  // false) — treat it as maximum error so the chunk gets refined urgently
+  if ( distance <= 0.0f )
+    return std::numeric_limits<float>::max();
+
   float phi = epsilon * static_cast<float>( screenSize ) / static_cast<float>( 2 * distance * tan( fov * M_PI / ( 2 * 180 ) ) );
   return phi;
 }
