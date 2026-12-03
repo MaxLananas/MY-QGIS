@@ -55,7 +55,13 @@ void QgsWelcomeScreenController::openProjectDialog()
 {
   // QTimer needed to prevent crashes when the Item bound to the calling function is deleted by the ListView
   // (and to let the welcome screen hide before the modal dialog opens)
-  QTimer::singleShot( 1, this, []() { QgisApp::instance()->fileOpen(); } );
+  // QgsApp's slots are private: the string-based QMetaObject::invokeMethod is
+  // REQUIRED here (it goes through the meta-object, bypassing access control),
+  // so a rename is not compile-checked — verify the call actually dispatched
+  QTimer::singleShot( 1, this, []() {
+    if ( !QMetaObject::invokeMethod( QgisApp::instance(), "fileOpen" ) )
+      qWarning() << "welcome screen: fileOpen slot not found on QgisApp — Qt version mismatch?";
+  } );
 }
 
 void QgsWelcomeScreenController::createBlankProject()
@@ -135,7 +141,10 @@ void QgsWelcomeScreenController::openUserManual()
 void QgsWelcomeScreenController::openKeyboardShortcuts()
 {
   // QTimer needed to prevent crashes when the Item bound to the calling function is deleted by the ListView
-  QTimer::singleShot( 1, this, []() { QgisApp::instance()->configureShortcuts(); } );
+  QTimer::singleShot( 1, this, []() {
+    if ( !QMetaObject::invokeMethod( QgisApp::instance(), "configureShortcuts" ) )
+      qWarning() << "welcome screen: configureShortcuts slot not found on QgisApp — Qt version mismatch?";
+  } );
 }
 
 void QgsWelcomeScreenController::reportIssue()
