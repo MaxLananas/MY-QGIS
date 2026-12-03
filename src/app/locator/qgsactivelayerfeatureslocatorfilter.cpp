@@ -64,6 +64,10 @@ QStringList QgsActiveLayerFeaturesLocatorFilter::prepare( const QString &string,
   // stale state from a previous prepare() must never leak into fetchResults
   // (every early return below must leave mFidLookup at -1)
   mFidLookup = -1;
+  // fetchResults() consumes the display-title iterator unconditionally:
+  // an early return below must never leave a PREVIOUS layer's snapshot
+  // iterator (possibly half-consumed by a canceled search) to iterate
+  mDisplayTitleIterator = QgsFeatureIterator();
 
   // A whole-number search string is interpreted as a feature ID lookup:
   // short strings must not be skipped by the short-string guard below when
