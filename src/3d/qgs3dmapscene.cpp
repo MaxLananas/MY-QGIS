@@ -15,6 +15,11 @@
 
 #include "qgs3dmapscene.h"
 
+#include <Qt3DRender/QCamera>
+#include <Qt3DRender/QCullFace>
+#include <Qt3DRender/QDepthTest>
+#include <Qt3DRender/QLayer>
+#include <Qt3DRender/QParameter>
 #include <limits>
 
 #include "qgs3daxis.h"

@@ -20,6 +20,7 @@
 #include <QString>
 #include <QVector3D>
 #include <Qt3DRender/QParameter>
+#include <Qt3DRender/QParameter>
 #include <Qt3DRender/QTexture>
 
 #include "moc_qgsenvironmentlight.cpp"
