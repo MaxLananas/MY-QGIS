@@ -19,6 +19,7 @@
 #include "qgsframegraph.h"
 #include "qgsshadowrenderview.h"
 
+#include <Qt3DRender/QCamera>
 #include <Qt3DRender/QRenderSettings>
 
 #include "moc_qgswindow3dengine.cpp"
