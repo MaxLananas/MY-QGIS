@@ -16,6 +16,7 @@
 
 #include "qgsgltf3dutils.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "qgs3dutils.h"
@@ -29,7 +30,6 @@
 #include "qgsziputils.h"
 
 #include <QFile>
-#include <algorithm>
 #include <QFileInfo>
 #include <QHash>
 #include <QMatrix4x4>

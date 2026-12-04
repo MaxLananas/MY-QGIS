@@ -192,22 +192,21 @@ jobs:
       # actual compiler errors are published into the check-run summary so the
       # failure can be root-caused remotely
       - name: Publish compile diagnosis
-        if: failure()
+        if: failure() && steps.compile.outcome == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
           DISTRO: ${{ matrix.distro }}
         run: |
-          {
-            echo "=== compiler errors (grep) ==="
-            tr '\r' '\n' < /tmp/compile_output.log | grep -aiE ": error: |error: " | head -300 || echo "(no error lines matched)"
-            echo "=== end of compile output (tail -150) ==="
-            tr '\r' '\n' < /tmp/compile_output.log | tail -150
-          } > /tmp/compile_diag.txt
-          JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq "[.jobs[] | select((.name | startswith(\"build (\" + \$ENV.DISTRO)) and (.steps[] | select(.name == \"Compile QGIS\" and .conclusion == \"failure\"))) | .id][0]" || true)
-          [ -n "$JOB_ID" ] || exit 0
+          python3 scripts/build-perf/compile_diagnosis.py /tmp/compile_output.log > /tmp/compile_diag.txt
+          cat /tmp/compile_diag.txt >> "$GITHUB_STEP_SUMMARY"
+          JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq "[.jobs[] | select((.name | startswith(\"build (\" + \$ENV.DISTRO)) and (.steps[] | select(.name == \"Compile QGIS\" and .conclusion == \"failure\"))) | .id][0]")
+          if [ -z "$JOB_ID" ] || [ "$JOB_ID" = null ]; then
+            echo "::error::Could not locate the failed compile job for $DISTRO"
+            exit 1
+          fi
           CR_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID" --jq '.check_run_url' | awk -F/ '{print $NF}')
           jq -n --rawfile s /tmp/compile_diag.txt '{output: {title: "compile failure diagnosis", summary: $s}}' > /tmp/compile_patch.json
-          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CR_ID" --input /tmp/compile_patch.json >/dev/null || true
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CR_ID" --input /tmp/compile_patch.json >/dev/null
 
 # NOTE (fork): the multi-GB build artifact (build.tgz) and the clang-tidy job that
 # consumed it were removed to keep GitHub Actions storage usage at zero.

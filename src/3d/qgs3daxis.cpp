@@ -44,8 +44,8 @@
 #include <Qt3DRender/QPointLight>
 #include <Qt3DRender/QRenderSettings>
 #include <Qt3DRender/QScreenRayCaster>
-#include <Qt3DRender/QViewport>
 #include <Qt3DRender/QSortPolicy>
+#include <Qt3DRender/QViewport>
 
 #include "moc_qgs3daxis.cpp"
 

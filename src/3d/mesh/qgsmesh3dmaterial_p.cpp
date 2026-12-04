@@ -17,6 +17,8 @@
 
 #include "qgsmesh3dmaterial_p.h"
 
+#include <algorithm>
+
 #include "qgs3dutils.h"
 #include "qgscolorramptexture.h"
 #include "qgsmeshlayer.h"
@@ -25,7 +27,6 @@
 
 #include <QByteArray>
 #include <QString>
-#include <algorithm>
 #include <QUrl>
 #include <QVector2D>
 #include <QVector3D>

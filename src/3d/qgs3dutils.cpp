@@ -15,6 +15,8 @@
 
 #include "qgs3dutils.h"
 
+#include <limits>
+
 #include "qgs3d.h"
 #include "qgs3dmapcanvas.h"
 #include "qgs3dmapscene.h"
@@ -53,7 +55,6 @@
 #include <Qt3DLogic/QFrameAction>
 #include <Qt3DRender/QRenderSettings>
 #include <QtMath>
-#include <limits>
 
 using namespace Qt::StringLiterals;
 

@@ -24,8 +24,8 @@
 #include <QOpenGLTexture>
 #include <QWindow>
 #include <Qt3DExtras/QTextureMaterial>
-#include <Qt3DRender/QParameter>
 #include <Qt3DRender/QLayer>
+#include <Qt3DRender/QParameter>
 #include <Qt3DRender/QTextureDataUpdate>
 
 #include "moc_qgsmapoverlayentity.cpp"

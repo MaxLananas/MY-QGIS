@@ -19,6 +19,8 @@
 #include <QString>
 #include <QStringList>
 
+#define SIP_NO_FILE
+
 // The framegraph dump helpers only handle Qt3D nodes through pointers:
 // forward declarations keep this header cheap to parse — the concrete
 // headers live in qgsframegraphutils.cpp
@@ -34,7 +36,6 @@ namespace Qt3DRender
   class QFrameGraphNode;
 } //namespace Qt3DRender
 
-#define SIP_NO_FILE
 
 /**
  * \ingroup qgis_3d

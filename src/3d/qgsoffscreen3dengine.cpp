@@ -26,21 +26,14 @@
 #include <Qt3DCore/QAspectEngine>
 #include <Qt3DLogic/QLogicAspect>
 #include <Qt3DRender/QCamera>
-#include <Qt3DRender/QCamera>
 #include <Qt3DRender/QCameraSelector>
-#include <Qt3DRender/QCameraSelector>
-#include <Qt3DRender/QClearBuffers>
 #include <Qt3DRender/QClearBuffers>
 #include <Qt3DRender/QRenderAspect>
 #include <Qt3DRender/QRenderSettings>
 #include <Qt3DRender/QRenderSurfaceSelector>
-#include <Qt3DRender/QRenderSurfaceSelector>
-#include <Qt3DRender/QRenderTarget>
 #include <Qt3DRender/QRenderTarget>
 #include <Qt3DRender/QRenderTargetOutput>
 #include <Qt3DRender/QRenderTargetSelector>
-#include <Qt3DRender/QRenderTargetSelector>
-#include <Qt3DRender/QViewport>
 #include <Qt3DRender/QTexture>
 #include <Qt3DRender/QViewport>
 
