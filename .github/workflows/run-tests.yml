@@ -17,6 +17,7 @@ on:
 
 permissions:
   contents: read
+  checks: write
 
 jobs:
   build:
@@ -183,7 +184,28 @@ jobs:
                      --env WITH_QSPATIALITE=${{ matrix.with-qspatialite-test }} \
                      --env WITH_SERVER_LANDINGPAGE_WEBAPP=${{ matrix.with-server-landingpage-webapp }} \
                      qgis3-build-deps \
-                     /root/QGIS/.docker/docker-qgis-build.sh
+                     /root/QGIS/.docker/docker-qgis-build.sh 2>&1 | tee /tmp/compile_output.log
+          exit ${PIPESTATUS[0]}
+
+      # NOTE (fork): the job log is unreadable through the REST API (Azure blob
+      # redirects fail outside GitHub runners); when the compile fails, the
+      # actual compiler errors are published into the check-run summary so the
+      # failure can be root-caused remotely
+      - name: Publish compile diagnosis
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "=== compiler errors (grep) ==="
+            tr '\r' '\n' < /tmp/compile_output.log | grep -aiE ": error: |error: " | head -300 || echo "(no error lines matched)"
+            echo "=== end of compile output (tail -150) ==="
+            tr '\r' '\n' < /tmp/compile_output.log | tail -150
+          } > /tmp/compile_diag.txt
+          JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '[.jobs[] | select(.steps[] | select(.name == "Compile QGIS" and .conclusion == "failure")) | .id][0]')
+          CR_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID" --jq '.check_run_url' | awk -F/ '{print $NF}')
+          jq -n --rawfile s /tmp/compile_diag.txt '{output: {title: "compile failure diagnosis", summary: $s}}' > /tmp/compile_patch.json
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CR_ID" --input /tmp/compile_patch.json >/dev/null || true
 
 # NOTE (fork): the multi-GB build artifact (build.tgz) and the clang-tidy job that
 # consumed it were removed to keep GitHub Actions storage usage at zero.
