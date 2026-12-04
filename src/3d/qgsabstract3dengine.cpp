@@ -19,7 +19,7 @@
 #include "qgslogger.h"
 
 #include <Qt3DRender/QRenderCapture>
-#include <Qt3DRender/QRenderCapture>
+#include <Qt3DRender/QRenderCaptureReply>
 #include <Qt3DRender/QRenderSettings>
 
 #include "moc_qgsabstract3dengine.cpp"
