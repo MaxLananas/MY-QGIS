@@ -60,7 +60,7 @@ void QgsWelcomeScreenController::openProjectDialog()
   // so a rename is not compile-checked — verify the call actually dispatched
   QTimer::singleShot( 1, this, []() {
     if ( !QMetaObject::invokeMethod( QgisApp::instance(), "fileOpen" ) )
-      qWarning() << "welcome screen: fileOpen slot not found on QgisApp — Qt version mismatch?";
+      qWarning( "welcome screen: fileOpen slot not found on QgisApp — Qt version mismatch?" );
   } );
 }
 
@@ -143,7 +143,7 @@ void QgsWelcomeScreenController::openKeyboardShortcuts()
   // QTimer needed to prevent crashes when the Item bound to the calling function is deleted by the ListView
   QTimer::singleShot( 1, this, []() {
     if ( !QMetaObject::invokeMethod( QgisApp::instance(), "configureShortcuts" ) )
-      qWarning() << "welcome screen: configureShortcuts slot not found on QgisApp — Qt version mismatch?";
+      qWarning( "welcome screen: configureShortcuts slot not found on QgisApp — Qt version mismatch?" );
   } );
 }
 
