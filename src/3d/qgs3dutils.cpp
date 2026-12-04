@@ -805,6 +805,11 @@ QgsPhongMaterialSettings Qgs3DUtils::phongMaterialFromQt3DComponent( Qt3DExtras:
 
 QgsRay3D Qgs3DUtils::rayFromScreenPoint( const QPoint &point, const QSize &windowSize, Qt3DRender::QCamera *camera )
 {
+  // an empty window size would divide by zero in the NDC computation below —
+  // fall back to a ray along the camera view direction
+  if ( windowSize.isEmpty() )
+    return QgsRay3D( camera->position(), camera->viewVector().normalized() );
+
   const QVector3D deviceCoords( point.x(), point.y(), 0.0 );
   // normalized device coordinates
   const QVector3D normDeviceCoords( 2.0 * deviceCoords.x() / windowSize.width() - 1.0f, 1.0f - 2.0 * deviceCoords.y() / windowSize.height(), camera->nearPlane() );
@@ -848,6 +853,11 @@ QgsRay3D Qgs3DUtils::rayFromScreenPoint( const QPoint &point, const QSize &windo
 
 QVector3D Qgs3DUtils::screenPointToWorldPos( const QPoint &screenPoint, double depth, const QSize &screenSize, Qt3DRender::QCamera *camera )
 {
+  // an empty screen size (window not yet exposed) would divide by zero and
+  // poison the camera math with NaN/inf — return a safe zero vector instead
+  if ( screenSize.isEmpty() )
+    return QVector3D();
+
   // Transform pixel coordinates and [0.0, 1.0]-range sampled depth to [-1.0, 1.0]
   // normalised device coordinates used by projection matrix.
   QVector3D screenPointNdc {
