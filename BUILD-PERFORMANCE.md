@@ -107,3 +107,21 @@ Le top-25 des TU nominales (S0) et la répartition par phase (compile / link / s
 déterminent l'ordre d'attaque : linker rapide si les liens dominent, découpage des TU unity les plus
 coûteuses si un edge masque le parallélisme, staging PyQGIS séparé si SIP est séquentiel. Aucun changement
 de flag sans mesure avant/après sur le même runner.
+
+## src/3d et le build (faits mesurés, pas de fiction)
+
+- Les scénarios de mesure build-perf compilent avec **WITH_3D=OFF** : les 311 fichiers (~62 000
+  lignes) de src/3d n'entrent PAS dans les murs mesurés (65-82 min cold, 4 vCPU). Toute
+  optimisation de src/3d n'affecte donc pas la mission 5 min directement — elle affecte le build
+  PR standard (WITH_3D=ON) et le temps de recompilation en cascade quand un header 3D change.
+- Hygiène des headers réalisée (vérifiée mécaniquement, usage pointeur seul) :
+  `qgsframegraph.h` 25→8 includes, `qgsframegraphutils.h` 19→2 includes + 4 forward declarations ;
+  les includes concrets migrés dans les .cpp qui construisent les nœuds ; les 10 consommateurs
+  complétés avec leurs includes directs (calculés depuis les classes réellement utilisées).
+  `qgs3dmapsettings.h` volontairement inchangé : ses membres de réglages sont par valeur, rien
+  n'est forward-déclarable — un changement là n'aurait été que du bruit.
+- Robustesse parser GLTF (fichiers externes non fiables) : chaîne accessor→bufferView→buffer
+  bornée dans `parseAttribute` / `parseAttributeCached` / `rawPositions` / `reprojectPositions`,
+  lecture mémoire bornée (overrun impossible sur fichier malformé), `Q_ASSERT` remplacé par des
+  vérifications runtime + reporting via le canal `errors` existant (les Q_ASSERT disparaissent en
+  release et ne protégeaient rien en production).
