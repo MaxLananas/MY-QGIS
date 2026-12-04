@@ -229,6 +229,11 @@ void QgsFrameGraph::addGlobalParameters( const QList<Qt3DRender::QParameter *> &
   }
 }
 
+Qt3DRender::QFrameGraphNode *QgsFrameGraph::frameGraphRoot()
+{
+  return mRenderSurfaceSelector;
+}
+
 QgsFrameGraph::QgsFrameGraph( QSurface *surface, QSize s, Qt3DRender::QCamera *mainCamera, Qt3DCore::QEntity *root )
   : Qt3DCore::QEntity( root )
   , mSize( s )

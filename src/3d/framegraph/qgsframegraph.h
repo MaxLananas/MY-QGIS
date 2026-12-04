@@ -28,11 +28,12 @@
 #include <QVector3D>
 #include <Qt3DCore/QEntity>
 
+#define SIP_NO_FILE
+
 // Qt3D render nodes are used exclusively through pointers here: forward
 // declarations keep this header cheap to parse for every including TU —
 // the concrete headers live in qgsframegraph.cpp
 
-#define SIP_NO_FILE
 
 namespace Qt3DRender
 {
@@ -89,7 +90,7 @@ class _3D_EXPORT QgsFrameGraph : public Qt3DCore::QEntity
     QgsFrameGraph( QSurface *surface, QSize s, Qt3DRender::QCamera *mainCamera, Qt3DCore::QEntity *root );
 
     //! Returns the root of the frame graph object
-    Qt3DRender::QFrameGraphNode *frameGraphRoot() { return mRenderSurfaceSelector; }
+    Qt3DRender::QFrameGraphNode *frameGraphRoot();
 
     //! Returns the main camera
     Qt3DRender::QCamera *mainCamera() { return mMainCamera; }
