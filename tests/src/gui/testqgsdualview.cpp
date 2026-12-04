@@ -223,7 +223,7 @@ void TestQgsDualView::testCopySqlIn()
   request.setSubsetOfAttributes( QgsAttributeList() << 0 );
   QgsFeatureIterator valueIt = mPointsLayer->getFeatures( request );
   while ( valueIt.nextFeature( feature ) )
-    expected << QgsExpression::quotedValue( feature.attribute( 0 ) ).toString();
+    expected << QgsExpression::quotedValue( feature.attribute( 0 ) );
   QVERIFY( !expected.isEmpty() );
 
   QMenu menu;

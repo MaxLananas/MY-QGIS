@@ -195,6 +195,7 @@ jobs:
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
+          DISTRO: ${{ matrix.distro }}
         run: |
           {
             echo "=== compiler errors (grep) ==="
@@ -202,7 +203,8 @@ jobs:
             echo "=== end of compile output (tail -150) ==="
             tr '\r' '\n' < /tmp/compile_output.log | tail -150
           } > /tmp/compile_diag.txt
-          JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '[.jobs[] | select(.steps[] | select(.name == "Compile QGIS" and .conclusion == "failure")) | .id][0]')
+          JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq "[.jobs[] | select((.name | startswith(\"build (\" + \$ENV.DISTRO)) and (.steps[] | select(.name == \"Compile QGIS\" and .conclusion == \"failure\"))) | .id][0]" || true)
+          [ -n "$JOB_ID" ] || exit 0
           CR_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID" --jq '.check_run_url' | awk -F/ '{print $NF}')
           jq -n --rawfile s /tmp/compile_diag.txt '{output: {title: "compile failure diagnosis", summary: $s}}' > /tmp/compile_patch.json
           gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CR_ID" --input /tmp/compile_patch.json >/dev/null || true
