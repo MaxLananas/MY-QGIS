@@ -26,7 +26,9 @@ set(TESTS
   testqgscolorgradingsettings.cpp
   testqgsobj3dutils.cpp
   testqgsskyboxsettings.cpp
+  testqgsshadowsettings.cpp
   testqgs3danimationsettings.cpp
+  testqgsambientocclusionsettings.cpp
   testqgs3daxissettings.cpp
   testqgs3dterrainsettings.cpp
   testqgscamerapose.cpp
