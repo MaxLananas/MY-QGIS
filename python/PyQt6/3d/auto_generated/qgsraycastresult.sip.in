@@ -30,12 +30,12 @@ Ctor
 
     bool isEmpty() const;
 %Docstring
-Returns ``True`` is ray did not intersect any layer or terrain entity
+Returns ``True`` if ray did not intersect any layer or terrain entity
 %End
 
     bool hasLayerHits() const;
 %Docstring
-Returns ``True`` is ray hit at least one entity from a layer
+Returns ``True`` if ray hit at least one entity from a layer
 %End
 
     QList<QgsMapLayer *> layers() const;
@@ -46,12 +46,13 @@ the ray
 
     QList<QgsRayCastHit> layerHits( QgsMapLayer *layer ) const;
 %Docstring
-Returns all hits from entities of the specific ``layer``
+Returns all hits from entities of the specific ``layer``, or an empty
+list if the layer had no hits or was deleted
 %End
 
     bool hasTerrainHits() const;
 %Docstring
-Returns ``True`` is the ray intersected the terrain
+Returns ``True`` if the ray intersected the terrain
 %End
 
     QList<QgsRayCastHit> terrainHits() const;
@@ -66,7 +67,8 @@ Returns all the hits from both layer and terrain intersections
 
     void addLayerHits( QgsMapLayer *layer, const QList<QgsRayCastHit> &hits );
 %Docstring
-Adds all ``hits`` from ``layer`` to the result
+Adds all ``hits`` from ``layer`` to the result; null layers and empty
+hit lists are ignored
 %End
 
     void addTerrainHits( const QList<QgsRayCastHit> &hits );
