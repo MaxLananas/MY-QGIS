@@ -96,7 +96,7 @@ void TestQgsObj3DUtils::loadsSimpleTriangle()
 
   const QgsMaterialContext context;
   const auto result = QgsObj3DUtils::buildObjGeometries( path, context );
-  QCOMPARE( result.size(), size_t( 1 ) );
+  QCOMPARE( result.size(), 1 );
 
   const Qt3DCore::QGeometry *geometry = result[0].geometry.get();
   QVERIFY( geometry );
@@ -124,7 +124,7 @@ void TestQgsObj3DUtils::quadIsTriangulated()
 
   const QgsMaterialContext context;
   const auto result = QgsObj3DUtils::buildObjGeometries( path, context );
-  QCOMPARE( result.size(), size_t( 1 ) );
+  QCOMPARE( result.size(), 1 );
 
   const Qt3DCore::QAttribute *positions = result[0].geometry->attributes().at( 0 );
   QCOMPARE( positions->count(), 2u ); // a quad becomes two triangles
@@ -148,7 +148,7 @@ void TestQgsObj3DUtils::outOfRangeIndicesAreRejected()
   const auto result = QgsObj3DUtils::buildObjGeometries( path, context );
 
   // the broken face is skipped, the valid face still loads
-  QCOMPARE( result.size(), size_t( 1 ) );
+  QCOMPARE( result.size(), 1 );
   const Qt3DCore::QAttribute *positions = result[0].geometry->attributes().at( 0 );
   QCOMPARE( positions->count(), 1u );
 }
@@ -178,7 +178,7 @@ void TestQgsObj3DUtils::nonFiniteMtlValuesAreSanitized()
 
   const QgsMaterialContext context;
   const auto result = QgsObj3DUtils::buildObjGeometries( objPath, context );
-  QCOMPARE( result.size(), size_t( 1 ) );
+  QCOMPARE( result.size(), 1 );
 
   // the material group still produces a valid phong material; the out-of-range
   // MTL values are sanitized before they reach the material parameters
