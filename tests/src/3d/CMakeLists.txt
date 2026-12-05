@@ -24,6 +24,7 @@ set(TESTS
   testqgs3danimationsettings.cpp
   testqgs3dterrainsettings.cpp
   testqgscamerapose.cpp
+  testqgsglobeutils.cpp
   testqgsmesh3dsymbol.cpp
   testqgs3dannotationlayerrendering.cpp
   testqgs3dbackgrounds.cpp
@@ -80,3 +81,7 @@ target_sources(test_3d_chunknode PRIVATE
 # QgsTessellateAlgorithm has no export macro; compile it into the test.
 add_qgis_test(testqgs3dalgorithms.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
 target_sources(test_3d_3dalgorithms PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/processing/qgsalgorithmtessellate.cpp)
+
+# QgsGlobeUtils is a private helper without exported symbols; compile it into the test.
+add_qgis_test(testqgsglobeutils.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
+target_sources(test_3d_globeutils PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/qgsglobeutils_p.cpp)
