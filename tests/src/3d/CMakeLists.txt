@@ -67,6 +67,7 @@ target_sources(test_3d_raycastingutils PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/qgsray
 # compile it and its queue entry helper into the focused test.
 add_qgis_test(testqgschunknode.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
 target_sources(test_3d_chunknode PRIVATE
+  ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunkloader.cpp
   ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunknode.cpp
   ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunklist_p.cpp
 )

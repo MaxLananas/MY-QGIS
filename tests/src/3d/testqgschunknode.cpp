@@ -11,8 +11,11 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <memory>
+
 #include "qgsbox3d.h"
 #include "qgschunklist_p.h"
+#include "qgschunkloader.h"
 #include "qgschunknode.h"
 #include "qgstest.h"
 
@@ -20,6 +23,16 @@
 #include <Qt3DCore/QEntity>
 
 using namespace Qt::StringLiterals;
+
+namespace
+{
+  //! Minimal concrete loader so the quadtree child creation can be exercised
+  class TestQuadtreeChunkLoader : public QgsQuadtreeChunkLoader
+  {
+    public:
+      QFuture<QgsChunkLoaderResult> loadChunk( QgsChunkNode * ) override { return QtFuture::makeReadyValueFuture( QgsChunkLoaderResult::sEmpty ); }
+  };
+} // namespace
 
 class TestQgsChunkNode : public QObject
 {
@@ -29,6 +42,7 @@ class TestQgsChunkNode : public QObject
     void nodeIdTextAndEquality();
     void hierarchyAndDescendants();
     void residencyAndStateTransitions();
+    void quadtreeDepthIsBounded();
 };
 
 void TestQgsChunkNode::nodeIdTextAndEquality()
@@ -129,6 +143,40 @@ void TestQgsChunkNode::residencyAndStateTransitions()
   QVERIFY( child->loaderQueueEntry() == nullptr );
 
   // root destructor removes children, which must be plain skeletons here
+}
+
+void TestQgsChunkNode::quadtreeDepthIsBounded()
+{
+  TestQuadtreeChunkLoader loader;
+  loader.setupQuadtree( QgsBox3D( 0, 0, 0, 1, 1, 1 ), 100.0f );
+
+  std::unique_ptr<QgsChunkNode> root( loader.createRootNode() );
+  QgsChunkNode *current = root.get();
+  int deepest = 0;
+
+  while ( true )
+  {
+    const QVector<QgsChunkNode *> children = loader.createChildren( current ).result();
+    if ( children.isEmpty() )
+      break;
+
+    current->populateChildren( children );
+    current = children.first();
+    deepest = current->tileId().d;
+
+    // child coordinates must never wrap into negative values
+    QVERIFY( current->tileId().x >= 0 );
+    QVERIFY( current->tileId().y >= 0 );
+
+    if ( deepest >= 31 )
+    {
+      // depth 31 exists, but it must not split any further
+      QVERIFY( loader.createChildren( current ).result().isEmpty() );
+      break;
+    }
+  }
+
+  QCOMPARE( deepest, 31 );
 }
 
 QTEST_GUILESS_MAIN( TestQgsChunkNode )
