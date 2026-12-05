@@ -16,6 +16,7 @@
 #include <memory>
 
 #include "qgsray3d.h"
+#include "qgsraycastcontext.h"
 #include "qgsraycastingutils.h"
 #include "qgstest.h"
 
@@ -112,6 +113,7 @@ class TestQgsRayCastingUtils : public QObject
     void closestIntersection();
     void transformedAndLimitedRay();
     void nonFiniteTriangle();
+    void contextSanitization();
 };
 
 void TestQgsRayCastingUtils::validLayouts_data()
@@ -308,6 +310,41 @@ void TestQgsRayCastingUtils::nonFiniteTriangle()
   float time = 0;
   const float inf = std::numeric_limits<float>::infinity();
   QVERIFY( !QgsRayCastingUtils::rayTriangleIntersection( ray, 10, QVector3D( -inf, 0, 0 ), QVector3D( 1, 0, 0 ), QVector3D( 0, 1, 0 ), uvw, time ) );
+}
+
+void TestQgsRayCastingUtils::contextSanitization()
+{
+  QgsRayCastContext context;
+  QVERIFY( context.singleResult() );
+  QCOMPARE( context.maximumDistance(), -1.0f );
+  QCOMPARE( context.angleThreshold(), 0.0f );
+
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const float infinity = std::numeric_limits<float>::infinity();
+
+  context.setMaximumDistance( nan );
+  QCOMPARE( context.maximumDistance(), -1.0f );
+  context.setMaximumDistance( infinity );
+  QCOMPARE( context.maximumDistance(), -1.0f );
+  context.setMaximumDistance( 42.0f );
+  QCOMPARE( context.maximumDistance(), 42.0f );
+  // any negative value selects the far plane downstream
+  context.setMaximumDistance( -5.0f );
+  QCOMPARE( context.maximumDistance(), -5.0f );
+
+  context.setSingleResult( false );
+  QVERIFY( !context.singleResult() );
+
+  context.setAngleThreshold( 45.0f );
+  QCOMPARE( context.angleThreshold(), 45.0f );
+  context.setAngleThreshold( 120.0f );
+  QCOMPARE( context.angleThreshold(), 90.0f );
+  context.setAngleThreshold( -10.0f );
+  QCOMPARE( context.angleThreshold(), 0.0f );
+  context.setAngleThreshold( nan );
+  QCOMPARE( context.angleThreshold(), 0.0f );
+  context.setAngleThreshold( infinity );
+  QCOMPARE( context.angleThreshold(), 90.0f );
 }
 
 QTEST_GUILESS_MAIN( TestQgsRayCastingUtils )
