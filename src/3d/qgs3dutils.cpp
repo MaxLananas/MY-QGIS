@@ -15,6 +15,7 @@
 
 #include "qgs3dutils.h"
 
+#include <cmath>
 #include <limits>
 
 #include "qgs3d.h"
@@ -219,15 +220,24 @@ bool Qgs3DUtils::exportAnimation(
   }
 
   const float duration = animationSettings.duration(); //in seconds
-  if ( duration <= 0 )
+  if ( !std::isfinite( duration ) || duration <= 0 )
   {
     error = QObject::tr( "Unable to export 3D animation (invalid duration)." );
     return false;
   }
 
+  if ( framesPerSecond <= 0 )
+  {
+    error = QObject::tr( "Unable to export 3D animation (invalid frame rate)." );
+    return false;
+  }
+
   float time = 0;
   int frameNo = 0;
-  const int totalFrames = static_cast<int>( duration * framesPerSecond );
+  // compute the frame count in double precision and clamp it so that a very
+  // long animation cannot overflow the integer conversion
+  const double totalFramesExact = static_cast<double>( duration ) * framesPerSecond;
+  const int totalFrames = totalFramesExact >= static_cast<double>( std::numeric_limits<int>::max() ) ? std::numeric_limits<int>::max() : static_cast<int>( totalFramesExact );
 
   if ( fileNameTemplate.isEmpty() )
   {
@@ -273,7 +283,7 @@ bool Qgs3DUtils::exportAnimation(
         error = QObject::tr( "Export canceled" );
         return false;
       }
-      feedback->setProgress( frameNo / static_cast<double>( totalFrames ) * 100 );
+      feedback->setProgress( frameNo / static_cast<double>( std::max( 1, totalFrames ) ) * 100 );
     }
     ++frameNo;
 
