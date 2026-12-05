@@ -51,6 +51,7 @@ set(TESTS
   testqgslayout3dmap.cpp
   testqgsmaterialregistry.cpp
   testqgsmesh3drendering.cpp
+  testqgspoint3dsymbol.cpp
   testqgspointcloud3drendering.cpp
   testqgsraycastresult.cpp
   testqgsrubberband3drendering.cpp
