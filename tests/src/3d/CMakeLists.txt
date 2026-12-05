@@ -27,6 +27,7 @@ set(TESTS
   testqgsobj3dutils.cpp
   testqgsskyboxsettings.cpp
   testqgs3danimationsettings.cpp
+  testqgs3daxissettings.cpp
   testqgs3dterrainsettings.cpp
   testqgscamerapose.cpp
   testqgscrosssection.cpp
