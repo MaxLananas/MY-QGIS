@@ -49,3 +49,9 @@ set(TESTS
 foreach(TESTSRC ${TESTS})
   add_qgis_test(${TESTSRC} MODULE 3d LINKEDLIBRARIES qgis_3d)
 endforeach(TESTSRC)
+
+# The private list has no exported symbols, so compile its implementation into
+# this focused test instead of exporting implementation details from qgis_3d.
+add_qgis_test(testqgschunklist.cpp MODULE 3d)
+target_sources(test_3d_chunklist PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunklist_p.cpp)
+target_include_directories(test_3d_chunklist PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/chunks)

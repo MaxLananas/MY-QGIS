@@ -14,6 +14,7 @@
  ***************************************************************************/
 
 #include <cmath>
+#include <limits>
 
 #include "qgscoordinatereferencesystem.h"
 #include "qgstest.h"
@@ -40,6 +41,10 @@ class TestQgsTilingScheme : public QgsTest
     void cleanupTestCase(); // will be called after the last testfunction was executed.
 
     void testTileTransforms();
+    void testPointExtents();
+    void testInvalidExtents();
+    void testMaximumTileCoordinates();
+    void testTileRoundTrips();
 
   private:
 };
@@ -158,6 +163,88 @@ void TestQgsTilingScheme::testTileTransforms()
   QCOMPARE( newX, 3 );
   QCOMPARE( newY, 2 );
   QCOMPARE( newZ, 5 );
+}
+
+void TestQgsTilingScheme::testPointExtents()
+{
+  const QgsTilingScheme scheme( QgsRectangle( 0, 0, 1, 1 ), QgsCoordinateReferenceSystem() );
+  for ( double pointX : { 0.0, 0.25, 0.5, 0.75, 1.0 } )
+  {
+    for ( double pointY : { 0.0, 0.25, 0.5, 0.75, 1.0 } )
+    {
+      const QgsRectangle extent( pointX, pointY, pointX, pointY );
+      int x = -1, y = -1, z = -1;
+      scheme.extentToTile( extent, x, y, z );
+      QCOMPARE( z, std::numeric_limits<int>::digits );
+      QVERIFY( x >= 0 );
+      QVERIFY( y >= 0 );
+      QVERIFY( scheme.tileToExtent( x, y, z ).contains( extent ) );
+    }
+  }
+}
+
+void TestQgsTilingScheme::testInvalidExtents()
+{
+  int x = -1, y = -1, z = -1;
+  QgsTilingScheme().extentToTile( QgsRectangle( 0, 0, 0, 0 ), x, y, z );
+  QCOMPARE( x, 0 );
+  QCOMPARE( y, 0 );
+  QCOMPARE( z, 0 );
+
+  const QgsTilingScheme degenerate( QgsRectangle( 42, 42, 42, 42 ), QgsCoordinateReferenceSystem() );
+  degenerate.extentToTile( QgsRectangle( 42, 42, 42, 42 ), x, y, z );
+  QCOMPARE( x, 0 );
+  QCOMPARE( y, 0 );
+  QCOMPARE( z, 0 );
+
+  const QgsTilingScheme scheme( QgsRectangle( 0, 0, 1, 1 ), QgsCoordinateReferenceSystem() );
+  for ( double invalid : { std::numeric_limits<double>::infinity(), std::numeric_limits<double>::quiet_NaN() } )
+  {
+    x = y = z = -1;
+    scheme.extentToTile( QgsRectangle( 0, 0, invalid, invalid ), x, y, z );
+    QCOMPARE( x, 0 );
+    QCOMPARE( y, 0 );
+    QCOMPARE( z, 0 );
+  }
+}
+
+void TestQgsTilingScheme::testMaximumTileCoordinates()
+{
+  const QgsTilingScheme scheme( QgsRectangle( 0, 0, 1, 1 ), QgsCoordinateReferenceSystem() );
+  const int maximum = std::numeric_limits<int>::max();
+  const int depth = std::numeric_limits<int>::digits;
+  const QgsRectangle extent = scheme.tileToExtent( maximum, maximum, depth );
+  const double expectedMinimum = 1.0 - std::ldexp( 1.0, -depth );
+  QCOMPARE( extent.xMinimum(), expectedMinimum );
+  QCOMPARE( extent.yMinimum(), expectedMinimum );
+  QCOMPARE( extent.xMaximum(), 1.0 );
+  QCOMPARE( extent.yMaximum(), 1.0 );
+
+  int x = -1, y = -1, z = -1;
+  scheme.extentToTile( extent, x, y, z );
+  QCOMPARE( x, maximum );
+  QCOMPARE( y, maximum );
+  QCOMPARE( z, depth );
+}
+
+void TestQgsTilingScheme::testTileRoundTrips()
+{
+  const QgsTilingScheme scheme( QgsRectangle( 1000, 2000, 2024, 3024 ), QgsCoordinateReferenceSystem() );
+  for ( int depth = 0; depth <= 10; ++depth )
+  {
+    const int tileCount = 1 << depth;
+    for ( int expectedX : { 0, tileCount / 2, tileCount - 1 } )
+    {
+      for ( int expectedY : { 0, tileCount / 2, tileCount - 1 } )
+      {
+        int x = -1, y = -1, z = -1;
+        scheme.extentToTile( scheme.tileToExtent( expectedX, expectedY, depth ), x, y, z );
+        QCOMPARE( x, expectedX );
+        QCOMPARE( y, expectedY );
+        QCOMPARE( z, depth );
+      }
+    }
+  }
 }
 
 QGSTEST_MAIN( TestQgsTilingScheme )
