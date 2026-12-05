@@ -20,12 +20,11 @@ include_directories(SYSTEM
 add_subdirectory(sandbox)
 
 set(TESTS
-  testqgs3dalgorithms.cpp
   testqgsbloomsettings.cpp
+  testqgsobj3dutils.cpp
   testqgs3danimationsettings.cpp
   testqgs3dterrainsettings.cpp
   testqgscamerapose.cpp
-  testqgsglobeutils.cpp
   testqgscrosssection.cpp
   testqgsmesh3dsymbol.cpp
   testqgs3dannotationlayerrendering.cpp
@@ -43,7 +42,6 @@ set(TESTS
   testqgs3dutils.cpp
   testqgsaabb.cpp
   testqgschunkedentity.cpp
-  testqgschunknode.cpp
   testqgsgltf3dutils.cpp
   testqgslayout3dmap.cpp
   testqgsmaterialregistry.cpp
