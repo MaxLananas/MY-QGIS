@@ -35,6 +35,7 @@ set(TESTS
   testqgs3dutils.cpp
   testqgsaabb.cpp
   testqgschunkedentity.cpp
+  testqgschunknode.cpp
   testqgsgltf3dutils.cpp
   testqgslayout3dmap.cpp
   testqgsmaterialregistry.cpp
@@ -61,3 +62,11 @@ target_include_directories(test_3d_chunklist PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/
 # the test as well so the same checks work with hidden visibility and on MSVC.
 add_qgis_test(testqgsraycastingutils.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
 target_sources(test_3d_raycastingutils PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/qgsraycastingutils.cpp)
+
+# QgsChunkNode is a private implementation detail without exported symbols;
+# compile it and its queue entry helper into the focused test.
+add_qgis_test(testqgschunknode.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
+target_sources(test_3d_chunknode PRIVATE
+  ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunknode.cpp
+  ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunklist_p.cpp
+)
