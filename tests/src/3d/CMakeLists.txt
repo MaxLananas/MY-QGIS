@@ -22,6 +22,7 @@ add_subdirectory(sandbox)
 set(TESTS
   testqgs3dalgorithms.cpp
   testqgs3danimationsettings.cpp
+  testqgsmesh3dsymbol.cpp
   testqgs3dannotationlayerrendering.cpp
   testqgs3dbackgrounds.cpp
   testqgs3dcameracontroller.cpp
