@@ -56,6 +56,7 @@ class TestQgs3DExporter : public QgsTest
     void testIncompleteBuffers_data();
     void testIncompleteBuffers();
     void testInvalidTriangleIndices();
+    void testDegenerateSceneExport();
     void testExportPointObjects();
     void test3DSceneExporter();
     void test3DSceneExporterBig();
@@ -745,6 +746,51 @@ void TestQgs3DExporter::test3DSceneExporterInstancedDataDefinedTrs()
 
   delete scene;
   mapSettings.setLayers( {} );
+}
+
+void TestQgs3DExporter::testDegenerateSceneExport()
+{
+  // a scene whose geometry has zero extent must not divide by a zero scale
+  // and write infinite coordinates into the exported file
+  Qgs3DSceneExporter exporter;
+  exporter.setScale( 1.0f );
+
+  Qgs3DExportObject *object = new Qgs3DExportObject( u"degenerate"_s );
+  const QVector<float> positions = { 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+  const QVector<uint> indexes = { 0, 1, 2 };
+  object->setupTriangle( positions, indexes, QMatrix4x4() );
+  exporter.mObjects.append( object );
+
+  const QString name = u"degenerate_scene"_s;
+  QVERIFY( exporter.save( name, QDir::tempPath(), Qgis::Export3DSceneFormat::Obj, 3 ) );
+
+  QFile file( QDir::tempPath() + u"/"_s + name + u".obj"_s );
+  QVERIFY( file.open( QIODevice::ReadOnly | QIODevice::Text ) );
+  const QString content = QString::fromUtf8( file.readAll() );
+  file.close();
+  QFile::remove( file.fileName() );
+
+  QVERIFY( !content.isEmpty() );
+  QVERIFY( !content.contains( u"inf"_s, Qt::CaseInsensitive ) );
+  QVERIFY( !content.contains( u"nan"_s, Qt::CaseInsensitive ) );
+
+  // a zero scene scale falls back to a unit divisor as well
+  Qgs3DSceneExporter zeroScaled;
+  zeroScaled.setScale( 0.0f );
+  Qgs3DExportObject *second = new Qgs3DExportObject( u"unit_scale"_s );
+  second->setupTriangle( positions, indexes, QMatrix4x4() );
+  zeroScaled.mObjects.append( second );
+  const QString name2 = u"unit_scale_scene"_s;
+  QVERIFY( zeroScaled.save( name2, QDir::tempPath(), Qgis::Export3DSceneFormat::Obj, 3 ) );
+
+  QFile file2( QDir::tempPath() + u"/"_s + name2 + u".obj"_s );
+  QVERIFY( file2.open( QIODevice::ReadOnly | QIODevice::Text ) );
+  const QString content2 = QString::fromUtf8( file2.readAll() );
+  file2.close();
+  QFile::remove( file2.fileName() );
+
+  QVERIFY( !content2.contains( u"inf"_s, Qt::CaseInsensitive ) );
+  QVERIFY( !content2.contains( u"nan"_s, Qt::CaseInsensitive ) );
 }
 
 QGSTEST_MAIN( TestQgs3DExporter )
