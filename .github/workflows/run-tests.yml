@@ -253,13 +253,16 @@ jobs:
 
   run-tests:
     name: Run tests
+    # NOTE (fork): disabled along with the build artifact upload removed above —
+    # without that artifact this job can only fail while downloading it and never
+    # executes a single test. Re-enable both halves together if artifacts return.
     env:
       QGIS_WORKSPACE: ${{ github.workspace }} # used in docker compose
 
     runs-on: ubuntu-latest
 
     needs: build
-    if: always()
+    if: false
 
     strategy:
       matrix:
