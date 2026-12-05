@@ -74,7 +74,7 @@ void TestQgs3DAlgorithms::providerRegistration()
   QVERIFY( provider.svgIconPath().contains( u"providerQgis.svg"_s ) );
   QVERIFY( provider.supportsNonFileBasedOutput() );
 
-  const QList<QgsProcessingAlgorithm *> algorithms = provider.algorithms();
+  const QList<const QgsProcessingAlgorithm *> algorithms = provider.algorithms();
   QCOMPARE( algorithms.size(), 1 );
   QCOMPARE( algorithms.at( 0 )->name(), u"tessellate"_s );
 }
@@ -99,10 +99,13 @@ void TestQgs3DAlgorithms::tessellateSimplePolygon()
   QVERIFY( geometry.isMultipart() );
   QVERIFY( !geometry.is3D() );
 
-  const QgsMultiPolygon triangles = geometry.asMultiPolygon();
+  const QgsMultiPolygonXY triangles = geometry.asMultiPolygon();
   QVERIFY( triangles.size() >= 2 );
-  for ( const QgsPolygon *triangle : std::as_const( triangles ) )
-    QCOMPARE( triangle->exteriorRing()->numPoints(), 4 ); // closed triangle
+  for ( const QgsPolygonXY &triangle : std::as_const( triangles ) )
+  {
+    QVERIFY( !triangle.isEmpty() );
+    QCOMPARE( triangle.at( 0 ).size(), 4 ); // three corners plus the closing point
+  }
 
   const QgsRectangle bounds = geometry.boundingBox();
   QVERIFY( qgsDoubleNear( bounds.xMinimum(), 0.0, 1e-8 ) );

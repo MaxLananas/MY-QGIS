@@ -14,6 +14,7 @@
 #include <cmath>
 #include <limits>
 
+#include "qgsapplication.h"
 #include "qgsdemterrainsettings.h"
 #include "qgsflatterrainsettings.h"
 #include "qgsonlinedemterrainsettings.h"
@@ -47,10 +48,15 @@ class TestQgs3DTerrainSettings : public QgsTest
 };
 
 void TestQgs3DTerrainSettings::initTestCase()
-{}
+{
+  QgsApplication::init();
+  QgsApplication::initQgis();
+}
 
 void TestQgs3DTerrainSettings::cleanupTestCase()
-{}
+{
+  QgsApplication::exitQgis();
+}
 
 void TestQgs3DTerrainSettings::commonPropertiesRoundTrip()
 {

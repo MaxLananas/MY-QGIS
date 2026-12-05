@@ -15,6 +15,7 @@
 #include <limits>
 
 #include "qgs3danimationsettings.h"
+#include "qgsapplication.h"
 #include "qgstest.h"
 
 #include <QDomDocument>
@@ -46,10 +47,15 @@ class TestQgs3DAnimationSettings : public QgsTest
 };
 
 void TestQgs3DAnimationSettings::initTestCase()
-{}
+{
+  QgsApplication::init();
+  QgsApplication::initQgis();
+}
 
 void TestQgs3DAnimationSettings::cleanupTestCase()
-{}
+{
+  QgsApplication::exitQgis();
+}
 
 void TestQgs3DAnimationSettings::emptySettings()
 {

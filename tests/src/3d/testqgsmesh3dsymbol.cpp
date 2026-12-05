@@ -11,6 +11,7 @@
  *                                                                         *
  ***************************************************************************/
 
+#include "qgsapplication.h"
 #include "qgsmesh3dsymbol.h"
 #include "qgsreadwritecontext.h"
 #include "qgstest.h"
@@ -40,10 +41,15 @@ class TestQgsMesh3DSymbol : public QgsTest
 };
 
 void TestQgsMesh3DSymbol::initTestCase()
-{}
+{
+  QgsApplication::init();
+  QgsApplication::initQgis();
+}
 
 void TestQgsMesh3DSymbol::cleanupTestCase()
-{}
+{
+  QgsApplication::exitQgis();
+}
 
 void TestQgsMesh3DSymbol::xmlRoundTrip()
 {
