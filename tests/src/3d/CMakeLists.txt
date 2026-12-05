@@ -20,6 +20,7 @@ include_directories(SYSTEM
 add_subdirectory(sandbox)
 
 set(TESTS
+  testqgs3dalgorithms.cpp
   testqgs3dannotationlayerrendering.cpp
   testqgs3dbackgrounds.cpp
   testqgs3dcameracontroller.cpp
@@ -71,3 +72,7 @@ target_sources(test_3d_chunknode PRIVATE
   ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunknode.cpp
   ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunklist_p.cpp
 )
+
+# QgsTessellateAlgorithm has no export macro; compile it into the test.
+add_qgis_test(testqgs3dalgorithms.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
+target_sources(test_3d_3dalgorithms PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/processing/qgsalgorithmtessellate.cpp)
