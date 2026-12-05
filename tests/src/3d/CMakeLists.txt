@@ -47,6 +47,7 @@ set(TESTS
   testqgs3dutils.cpp
   testqgsaabb.cpp
   testqgschunkedentity.cpp
+  testqgs3dgeometrysymbols.cpp
   testqgsgltf3dutils.cpp
   testqgslayout3dmap.cpp
   testqgsmaterialregistry.cpp
