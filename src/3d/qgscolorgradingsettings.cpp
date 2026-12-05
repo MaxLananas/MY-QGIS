@@ -15,6 +15,8 @@
 
 #include "qgscolorgradingsettings.h"
 
+#include <cmath>
+
 #include "qgsreadwritecontext.h"
 
 #include <QDomDocument>
@@ -39,7 +41,12 @@ QgsColorGradingSettings &QgsColorGradingSettings::operator=( QgsColorGradingSett
 
 void QgsColorGradingSettings::readXml( const QDomElement &element, const QgsReadWriteContext & )
 {
+  // a non-finite exposure would tint every pixel of the frame through the
+  // post-processing shader, so fall back to the neutral value instead
   mExposureAdjustment = element.attribute( u"exposure"_s, u"0.0"_s ).toDouble();
+  if ( !std::isfinite( mExposureAdjustment ) )
+    mExposureAdjustment = 0.0;
+
   mToneMapping = qgsEnumKeyToValue( element.attribute( u"tone-mapping"_s ), Qgis::ToneMappingMethod::Clamp );
 }
 

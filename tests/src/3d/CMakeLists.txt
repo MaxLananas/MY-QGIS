@@ -21,7 +21,9 @@ add_subdirectory(sandbox)
 
 set(TESTS
   testqgsbloomsettings.cpp
+  testqgscolorgradingsettings.cpp
   testqgsobj3dutils.cpp
+  testqgsskyboxsettings.cpp
   testqgs3danimationsettings.cpp
   testqgs3dterrainsettings.cpp
   testqgscamerapose.cpp
