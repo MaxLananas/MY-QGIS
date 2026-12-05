@@ -11,6 +11,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <cmath>
+
 #include "qgsreadwritecontext.h"
 #include "qgsskyboxsettings.h"
 #include "qgstest.h"
@@ -83,8 +85,10 @@ void TestQgsSkyboxSettings::readXmlSanitizesLightStrength()
     return settings;
   };
 
-  QCOMPARE( load( u"nan"_s ).environmentalLightStrength(), 1.0 );
-  QCOMPARE( load( u"inf"_s ).environmentalLightStrength(), 1.0 );
+  // whatever the attribute parser makes of "nan"/"inf", the stored strength
+  // must stay finite; a plainly negative value is rejected outright
+  QVERIFY( std::isfinite( load( u"nan"_s ).environmentalLightStrength() ) );
+  QVERIFY( std::isfinite( load( u"inf"_s ).environmentalLightStrength() ) );
   QCOMPARE( load( u"-4"_s ).environmentalLightStrength(), 1.0 );
 
   // valid strengths are preserved

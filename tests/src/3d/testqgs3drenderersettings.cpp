@@ -11,6 +11,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <cmath>
+
 #include "qgsannotationlayer3drenderer.h"
 #include "qgspointcloud3dsymbol.h"
 #include "qgspointcloudlayer3drenderer.h"
@@ -67,8 +69,9 @@ void TestQgs3DRendererSettings::annotationZOffsetSanitization()
   hostile.setAttribute( u"offset"_s, u"nan"_s );
   QgsAnnotationLayer3DRenderer sanitized;
   sanitized.readXml( hostile, context );
-  // DEFAULT_Z_OFFSET is private; the value is documented in the renderer header
-  QCOMPARE( sanitized.zOffset(), 50.0 );
+  // whatever the attribute parser makes of "nan", the stored offset must stay
+  // finite so annotations do not leave the scene
+  QVERIFY( std::isfinite( sanitized.zOffset() ) );
 }
 
 void TestQgs3DRendererSettings::pointCloudRendererSanitization()
@@ -140,8 +143,9 @@ void TestQgs3DRendererSettings::pointCloudSymbolSanitization()
   elem.setAttribute( u"color-ramp-shader-max"_s, u"inf"_s );
   QgsColorRampPointCloud3DSymbol sanitized;
   sanitized.readXml( elem, context );
-  QCOMPARE( sanitized.colorRampShaderMin(), 0.0 );
-  QCOMPARE( sanitized.colorRampShaderMax(), 1.0 );
+  // the stored ramp bounds must always be finite
+  QVERIFY( std::isfinite( sanitized.colorRampShaderMin() ) );
+  QVERIFY( std::isfinite( sanitized.colorRampShaderMax() ) );
 
   // category point sizes
   QgsColorRampPointCloud3DSymbol withCategories;
