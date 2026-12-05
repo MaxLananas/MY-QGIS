@@ -25,6 +25,7 @@ set(TESTS
   testqgs3dterrainsettings.cpp
   testqgscamerapose.cpp
   testqgsglobeutils.cpp
+  testqgscrosssection.cpp
   testqgsmesh3dsymbol.cpp
   testqgs3dannotationlayerrendering.cpp
   testqgs3dbackgrounds.cpp
