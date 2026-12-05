@@ -15,6 +15,8 @@
 
 #include "qgstiledscenechunkloader_p.h"
 
+#include <cmath>
+
 #include "qgs3dmapsettings.h"
 #include "qgs3dutils.h"
 #include "qgsapplication.h"
@@ -184,17 +186,19 @@ QFuture<QgsChunkLoaderResult> QgsTiledSceneChunkLoader::loadChunk( QgsChunkNode 
               childEntities << nonInstancedEntity;
           }
         }
+      }
 
-        if ( childEntities.size() == 1 )
-        {
-          entity = childEntities[0];
-        }
-        else
-        {
-          entity = new Qt3DCore::QEntity;
-          for ( Qt3DCore::QEntity *e : childEntities )
-            e->setParent( entity );
-        }
+      // pick the entity only once all contents were processed: creating a wrapper
+      // inside the loop would leak an empty wrapper on every extra iteration
+      if ( childEntities.size() == 1 )
+      {
+        entity = childEntities[0];
+      }
+      else if ( !childEntities.isEmpty() )
+      {
+        entity = new Qt3DCore::QEntity;
+        for ( Qt3DCore::QEntity *e : childEntities )
+          e->setParent( entity );
       }
     }
     else if ( format == "draco"_L1 )
@@ -422,7 +426,8 @@ QList<QgsRayCastHit> QgsTiledSceneLayerChunkedEntity::rayIntersection( const Qgs
         QVector3D nodeIntPoint;
         int triangleIndex = -1;
         QgsGeoTransform *nodeGeoTransform = node->entity()->findChild<QgsGeoTransform *>();
-        Q_ASSERT( nodeGeoTransform );
+        if ( !nodeGeoTransform )
+          continue; // no per-chunk transform available, cannot intersect reliably
         bool success = QgsRayCastingUtils::rayMeshIntersection( rend, ray, context.maximumDistance(), nodeGeoTransform->matrix(), nodeIntPoint, triangleIndex );
         if ( success )
         {
@@ -430,7 +435,7 @@ QList<QgsRayCastHit> QgsTiledSceneLayerChunkedEntity::rayIntersection( const Qgs
           hits++;
 #endif
           float dist = ( ray.origin() - nodeIntPoint ).length();
-          if ( minDist < 0 || dist < minDist )
+          if ( std::isfinite( dist ) && ( minDist < 0 || dist < minDist ) )
           {
             minDist = dist;
             minNode = node;
