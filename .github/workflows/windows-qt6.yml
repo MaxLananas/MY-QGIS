@@ -79,6 +79,37 @@ jobs:
           # To make ccache work properly with precompiled headers
           ccache --set-config sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime
 
+      - name: 🧹 Free runner disk space
+        shell: bash
+        run: |
+          # The vcpkg dependency build (Qt and friends) exhausts the default
+          # free space of the hosted runner, so drop image contents this
+          # build never needs before configuring.
+          before=$(df -BG /c | tail -1 | awk '{print $4}' | tr -dc '0-9')
+          local_appdata=$(cygpath "$LOCALAPPDATA")
+          dirs=(
+            "/c/Android"
+            "/c/Program Files/Microsoft SQL Server"
+            "/c/Program Files (x86)/Microsoft SQL Server"
+            "/c/Program Files/MongoDB"
+            "/c/Program Files/Java"
+            "/c/Program Files (x86)/Java"
+            "/c/Program Files (x86)/Windows Kits/10/Debuggers"
+            "/c/Program Files/Microsoft SDKs/Azure/CLI2"
+            "$local_appdata/npm-cache"
+            "$local_appdata/pip/Cache"
+          )
+          for dir in "${dirs[@]}"; do
+            if [ -e "$dir" ]; then
+              rm -rf "$dir" && echo "Removed $dir"
+            fi
+          done
+          # Spectre-mitigation libraries are several GBs and unused here
+          find "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC" \
+            -type d -name spectre -prune -exec rm -rf {} + 2>/dev/null || true
+          after=$(df -BG /c | tail -1 | awk '{print $4}' | tr -dc '0-9')
+          echo "Disk free: ${before}GB -> ${after}GB"
+
       - name: 🌱 Install dependencies and generate project files
         id: cmake-configure
         shell: bash
@@ -110,7 +141,7 @@ jobs:
                 -D FLEX_EXECUTABLE="${SOURCE_DIR}/win_flex.exe" \
                 -D BISON_EXECUTABLE="${SOURCE_DIR}/win_bison.exe" \
                 -D WITH_QTWEBENGINE=OFF \
-                -D VCPKG_INSTALL_OPTIONS="--x-buildtrees-root=C:/src" \
+                -D VCPKG_INSTALL_OPTIONS="--x-buildtrees-root=C:/src;--clean-after-build" \
                 -D "NUGET_USERNAME=${GITHUB_ACTOR}" \
                 -D NUGET_TOKEN=${{ secrets.GITHUB_TOKEN }} 2>&1 | tee configure.log
 
