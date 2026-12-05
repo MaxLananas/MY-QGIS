@@ -16,6 +16,7 @@
 
 #include "qgsgltf3dutils.h"
 
+#include <algorithm>
 #include <memory>
 
 #include "qgs3dutils.h"
@@ -110,10 +111,33 @@ static Qt3DRender::QTextureWrapMode::WrapMode parseTextureWrapMode( int wrapMode
 }
 
 
-static Qt3DCore::QAttribute *parseAttribute( tinygltf::Model &model, int accessorIndex )
+static Qt3DCore::QAttribute *parseAttribute( tinygltf::Model &model, int accessorIndex, QStringList *errors )
 {
+  // GLTF files come from untrusted sources: every index chain (accessor ->
+  // bufferView -> buffer) must be bounds-checked — malformed files must be
+  // reported, never dereferenced
+  if ( accessorIndex < 0 || accessorIndex >= static_cast<int>( model.accessors.size() ) )
+  {
+    if ( errors )
+      *errors << u"Attribute accessor index out of range: %1"_s.arg( accessorIndex );
+    return nullptr;
+  }
   tinygltf::Accessor &accessor = model.accessors[accessorIndex];
+  // a negative bufferView is legal in glTF (data embedded elsewhere) but we
+  // cannot render it, and an out-of-range one is malformed
+  if ( accessor.bufferView < 0 || accessor.bufferView >= static_cast<int>( model.bufferViews.size() ) )
+  {
+    if ( errors )
+      *errors << u"Attribute accessor references invalid buffer view: %1"_s.arg( accessor.bufferView );
+    return nullptr;
+  }
   tinygltf::BufferView &bv = model.bufferViews[accessor.bufferView];
+  if ( bv.buffer < 0 || bv.buffer >= static_cast<int>( model.buffers.size() ) )
+  {
+    if ( errors )
+      *errors << u"Buffer view references invalid buffer: %1"_s.arg( bv.buffer );
+    return nullptr;
+  }
   tinygltf::Buffer &b = model.buffers[bv.buffer];
 
   // TODO: only ever create one QBuffer for a buffer even if it is used multiple times
@@ -141,8 +165,16 @@ static Qt3DCore::QAttribute *parseAttribute( tinygltf::Model &model, int accesso
 }
 
 
-static Qt3DCore::QAttribute *reprojectPositions( tinygltf::Model &model, int accessorIndex, const QgsGltf3DUtils::EntityTransform &transform, const QgsVector3D &tileTranslationEcef, QMatrix4x4 *matrix )
+static Qt3DCore::QAttribute *reprojectPositions(
+  tinygltf::Model &model, int accessorIndex, const QgsGltf3DUtils::EntityTransform &transform, const QgsVector3D &tileTranslationEcef, QMatrix4x4 *matrix, QStringList *errors
+)
 {
+  if ( accessorIndex < 0 || accessorIndex >= static_cast<int>( model.accessors.size() ) )
+  {
+    if ( errors )
+      *errors << u"Position accessor index out of range: %1"_s.arg( accessorIndex );
+    return nullptr;
+  }
   tinygltf::Accessor &accessor = model.accessors[accessorIndex];
 
   QVector<double> vx, vy, vz;
@@ -442,8 +474,21 @@ static QVector<Qt3DCore::QEntity *> parseNode(
       }
 
       auto posIt = primitive.attributes.find( "POSITION" );
-      Q_ASSERT( posIt != primitive.attributes.end() );
+      // Q_ASSERT is compiled out in release builds: a primitive without
+      // positions must be reported and skipped, never dereferenced
+      if ( posIt == primitive.attributes.end() )
+      {
+        if ( errors )
+          *errors << u"Primitive without POSITION attribute"_s;
+        continue;
+      }
       int positionAccessorIndex = posIt->second;
+      if ( positionAccessorIndex < 0 || positionAccessorIndex >= static_cast<int>( model.accessors.size() ) )
+      {
+        if ( errors )
+          *errors << u"Position accessor index out of range: %1"_s.arg( positionAccessorIndex );
+        continue;
+      }
 
       tinygltf::Accessor &posAccessor = model.accessors[positionAccessorIndex];
       if ( posAccessor.componentType != TINYGLTF_PARAMETER_TYPE_FLOAT || posAccessor.type != TINYGLTF_TYPE_VEC3 )
@@ -462,17 +507,24 @@ static QVector<Qt3DCore::QEntity *> parseNode(
 
       Qt3DCore::QGeometry *geom = new Qt3DCore::QGeometry;
 
-      Qt3DCore::QAttribute *positionAttribute = reprojectPositions( model, positionAccessorIndex, transform, tileTranslationEcef, matrix.get() );
+      Qt3DCore::QAttribute *positionAttribute = reprojectPositions( model, positionAccessorIndex, transform, tileTranslationEcef, matrix.get(), errors );
+      if ( !positionAttribute )
+      {
+        // error already reported by reprojectPositions
+        continue;
+      }
       positionAttribute->setName( Qt3DCore::QAttribute::defaultPositionAttributeName() );
       geom->addAttribute( positionAttribute );
 
       auto normalIt = primitive.attributes.find( "NORMAL" );
       if ( normalIt != primitive.attributes.end() )
       {
-        int normalAccessorIndex = normalIt->second;
-        Qt3DCore::QAttribute *normalAttribute = parseAttribute( model, normalAccessorIndex );
-        normalAttribute->setName( Qt3DCore::QAttribute::defaultNormalAttributeName() );
-        geom->addAttribute( normalAttribute );
+        Qt3DCore::QAttribute *normalAttribute = parseAttribute( model, normalIt->second, errors );
+        if ( normalAttribute )
+        {
+          normalAttribute->setName( Qt3DCore::QAttribute::defaultNormalAttributeName() );
+          geom->addAttribute( normalAttribute );
+        }
 
         // TODO: we may need to transform normal vectors when we are altering positions
         // (but quite often normals are actually note needed - e.g. when using textured data)
@@ -481,17 +533,20 @@ static QVector<Qt3DCore::QEntity *> parseNode(
       auto texIt = primitive.attributes.find( "TEXCOORD_0" );
       if ( texIt != primitive.attributes.end() )
       {
-        int texAccessorIndex = texIt->second;
-        Qt3DCore::QAttribute *texAttribute = parseAttribute( model, texAccessorIndex );
-        texAttribute->setName( Qt3DCore::QAttribute::defaultTextureCoordinateAttributeName() );
-        geom->addAttribute( texAttribute );
+        Qt3DCore::QAttribute *texAttribute = parseAttribute( model, texIt->second, errors );
+        if ( texAttribute )
+        {
+          texAttribute->setName( Qt3DCore::QAttribute::defaultTextureCoordinateAttributeName() );
+          geom->addAttribute( texAttribute );
+        }
       }
 
       Qt3DCore::QAttribute *indexAttribute = nullptr;
       if ( primitive.indices != -1 )
       {
-        indexAttribute = parseAttribute( model, primitive.indices );
-        geom->addAttribute( indexAttribute );
+        indexAttribute = parseAttribute( model, primitive.indices, errors );
+        if ( indexAttribute )
+          geom->addAttribute( indexAttribute );
       }
 
       Qt3DRender::QGeometryRenderer *geomRenderer = new Qt3DRender::QGeometryRenderer;
@@ -774,17 +829,48 @@ void QgsGltf3DUtils::createInstanceBuffer( Qt3DCore::QGeometry *geometry, const 
 }
 
 
-static Qt3DCore::QAttribute *rawPositions( tinygltf::Model &model, int accessorIndex )
+static Qt3DCore::QAttribute *rawPositions( tinygltf::Model &model, int accessorIndex, QStringList *errors )
 {
+  // same untrusted-input discipline as parseAttribute: validate the whole
+  // index chain AND that every read stays inside the buffer
+  if ( accessorIndex < 0 || accessorIndex >= static_cast<int>( model.accessors.size() ) )
+  {
+    if ( errors )
+      *errors << u"Position accessor index out of range: %1"_s.arg( accessorIndex );
+    return nullptr;
+  }
   tinygltf::Accessor &accessor = model.accessors[accessorIndex];
+  if ( accessor.bufferView < 0 || accessor.bufferView >= static_cast<int>( model.bufferViews.size() ) )
+  {
+    if ( errors )
+      *errors << u"Position accessor references invalid buffer view: %1"_s.arg( accessor.bufferView );
+    return nullptr;
+  }
   tinygltf::BufferView &bv = model.bufferViews[accessor.bufferView];
+  if ( bv.buffer < 0 || bv.buffer >= static_cast<int>( model.buffers.size() ) )
+  {
+    if ( errors )
+      *errors << u"Buffer view references invalid buffer: %1"_s.arg( bv.buffer );
+    return nullptr;
+  }
   tinygltf::Buffer &b = model.buffers[bv.buffer];
 
   if ( accessor.componentType != TINYGLTF_PARAMETER_TYPE_FLOAT || accessor.type != TINYGLTF_TYPE_VEC3 )
     return nullptr;
 
-  const unsigned char *ptr = b.data.data() + bv.byteOffset + accessor.byteOffset;
   const int byteStride = bv.byteStride ? bv.byteStride : 3 * sizeof( float );
+  // the last element must land fully inside the buffer
+  const std::size_t lastElementOffset = static_cast<std::size_t>( bv.byteOffset )
+                                        + static_cast<std::size_t>( accessor.byteOffset )
+                                        + ( accessor.count > 0 ? ( accessor.count - 1 ) * static_cast<std::size_t>( byteStride ) : 0 );
+  if ( lastElementOffset + 3 * sizeof( float ) > b.data.size() )
+  {
+    if ( errors )
+      *errors << u"Position accessor reads outside its buffer (%1 elements)"_s.arg( accessor.count );
+    return nullptr;
+  }
+
+  const unsigned char *ptr = b.data.data() + bv.byteOffset + accessor.byteOffset;
 
   QByteArray byteArray;
   byteArray.resize( accessor.count * 3 * sizeof( float ) );
@@ -847,6 +933,14 @@ QVector<Qt3DCore::QEntity *> QgsGltf3DUtils::createInstancedEntities(
       continue;
 
     int positionAccessorIndex = posIt->second;
+    // the accessor index is used directly further down when there is no index
+    // attribute (vertex count fallback) — validate before any dereference
+    if ( positionAccessorIndex < 0 || positionAccessorIndex >= static_cast<int>( model.accessors.size() ) )
+    {
+      if ( errors )
+        *errors << u"Position accessor index out of range: %1"_s.arg( positionAccessorIndex );
+      continue;
+    }
 
     // Parse material
     std::unique_ptr<QgsMaterial> material = parseMaterial( model, entry.materialIndex, baseUri, errors, context );
@@ -862,7 +956,7 @@ QVector<Qt3DCore::QEntity *> QgsGltf3DUtils::createInstancedEntities(
     // Build geometry with raw positions (no transform, no axis flip)
     auto geom = std::make_unique<Qt3DCore::QGeometry>();
 
-    Qt3DCore::QAttribute *positionAttribute = rawPositions( model, positionAccessorIndex );
+    Qt3DCore::QAttribute *positionAttribute = rawPositions( model, positionAccessorIndex, errors );
     if ( !positionAttribute )
     {
       continue;
@@ -873,9 +967,12 @@ QVector<Qt3DCore::QEntity *> QgsGltf3DUtils::createInstancedEntities(
     auto normalIt = primitive.attributes.find( "NORMAL" );
     if ( normalIt != primitive.attributes.end() )
     {
-      Qt3DCore::QAttribute *normalAttribute = parseAttribute( model, normalIt->second );
-      normalAttribute->setName( Qt3DCore::QAttribute::defaultNormalAttributeName() );
-      geom->addAttribute( normalAttribute );
+      Qt3DCore::QAttribute *normalAttribute = parseAttribute( model, normalIt->second, errors );
+      if ( normalAttribute )
+      {
+        normalAttribute->setName( Qt3DCore::QAttribute::defaultNormalAttributeName() );
+        geom->addAttribute( normalAttribute );
+      }
     }
     else
     {
@@ -887,16 +984,20 @@ QVector<Qt3DCore::QEntity *> QgsGltf3DUtils::createInstancedEntities(
     auto texIt = primitive.attributes.find( "TEXCOORD_0" );
     if ( texIt != primitive.attributes.end() )
     {
-      Qt3DCore::QAttribute *texAttribute = parseAttribute( model, texIt->second );
-      texAttribute->setName( Qt3DCore::QAttribute::defaultTextureCoordinateAttributeName() );
-      geom->addAttribute( texAttribute );
+      Qt3DCore::QAttribute *texAttribute = parseAttribute( model, texIt->second, errors );
+      if ( texAttribute )
+      {
+        texAttribute->setName( Qt3DCore::QAttribute::defaultTextureCoordinateAttributeName() );
+        geom->addAttribute( texAttribute );
+      }
     }
 
     Qt3DCore::QAttribute *indexAttribute = nullptr;
     if ( primitive.indices != -1 )
     {
-      indexAttribute = parseAttribute( model, primitive.indices );
-      geom->addAttribute( indexAttribute );
+      indexAttribute = parseAttribute( model, primitive.indices, errors );
+      if ( indexAttribute )
+        geom->addAttribute( indexAttribute );
     }
 
     // Convert tile-space matrices to chunk-local T/R/S
@@ -984,16 +1085,43 @@ Qt3DCore::QEntity *QgsGltf3DUtils::gltfToEntity( const QByteArray &data, const Q
   return parsedGltfToEntity( model, transform, baseUri, context, errors );
 }
 
-static Qt3DCore::QAttribute *parseAttributeCached( tinygltf::Model &model, int accessorIndex, QHash<int, Qt3DCore::QBuffer *> &bufferViewCache, Qt3DCore::QNode *bufferParent )
+static Qt3DCore::QAttribute *parseAttributeCached( tinygltf::Model &model, int accessorIndex, QHash<int, Qt3DCore::QBuffer *> &bufferViewCache, Qt3DCore::QNode *bufferParent, QStringList *errors )
 {
+  // untrusted-input discipline: validate the accessor -> bufferView -> buffer
+  // chain and that the cached span stays inside the buffer (a byteOffset past
+  // the end would underflow the size computation below)
+  if ( accessorIndex < 0 || accessorIndex >= static_cast<int>( model.accessors.size() ) )
+  {
+    if ( errors )
+      *errors << u"Attribute accessor index out of range: %1"_s.arg( accessorIndex );
+    return nullptr;
+  }
   tinygltf::Accessor &accessor = model.accessors[accessorIndex];
+  if ( accessor.bufferView < 0 || accessor.bufferView >= static_cast<int>( model.bufferViews.size() ) )
+  {
+    if ( errors )
+      *errors << u"Attribute accessor references invalid buffer view: %1"_s.arg( accessor.bufferView );
+    return nullptr;
+  }
   tinygltf::BufferView &bv = model.bufferViews[accessor.bufferView];
+  if ( bv.buffer < 0 || bv.buffer >= static_cast<int>( model.buffers.size() ) )
+  {
+    if ( errors )
+      *errors << u"Buffer view references invalid buffer: %1"_s.arg( bv.buffer );
+    return nullptr;
+  }
   tinygltf::Buffer &b = model.buffers[bv.buffer];
+  if ( bv.byteOffset > b.data.size() )
+  {
+    if ( errors )
+      *errors << u"Buffer view offset past the end of its buffer: %1"_s.arg( bv.byteOffset );
+    return nullptr;
+  }
 
   Qt3DCore::QBuffer *&buffer = bufferViewCache[accessor.bufferView];
   if ( !buffer )
   {
-    const std::size_t len = bv.byteLength > 0 ? bv.byteLength : b.data.size() - bv.byteOffset;
+    const std::size_t len = bv.byteLength > 0 ? std::min<std::size_t>( bv.byteLength, b.data.size() - bv.byteOffset ) : b.data.size() - bv.byteOffset;
     const QByteArray data( reinterpret_cast<const char *>( b.data.data() + bv.byteOffset ), static_cast<int>( len ) );
     buffer = new Qt3DCore::QBuffer( bufferParent );
     buffer->setData( data );
@@ -1064,7 +1192,7 @@ static void collectGltfPrimitives(
 
       auto geom = std::make_unique<Qt3DCore::QGeometry>();
 
-      Qt3DCore::QAttribute *posAttr = parseAttributeCached( model, posIt->second, bufferViewCache, bufferParent );
+      Qt3DCore::QAttribute *posAttr = parseAttributeCached( model, posIt->second, bufferViewCache, bufferParent, errors );
       if ( !posAttr )
         continue;
       posAttr->setName( Qt3DCore::QAttribute::defaultPositionAttributeName() );
@@ -1073,9 +1201,12 @@ static void collectGltfPrimitives(
       auto normalIt = primitive.attributes.find( "NORMAL" );
       if ( normalIt != primitive.attributes.end() )
       {
-        Qt3DCore::QAttribute *normalAttr = parseAttributeCached( model, normalIt->second, bufferViewCache, bufferParent );
-        normalAttr->setName( Qt3DCore::QAttribute::defaultNormalAttributeName() );
-        geom->addAttribute( normalAttr );
+        Qt3DCore::QAttribute *normalAttr = parseAttributeCached( model, normalIt->second, bufferViewCache, bufferParent, errors );
+        if ( normalAttr )
+        {
+          normalAttr->setName( Qt3DCore::QAttribute::defaultNormalAttributeName() );
+          geom->addAttribute( normalAttr );
+        }
       }
       else
       {
@@ -1086,16 +1217,20 @@ static void collectGltfPrimitives(
       auto texIt = primitive.attributes.find( "TEXCOORD_0" );
       if ( texIt != primitive.attributes.end() )
       {
-        Qt3DCore::QAttribute *texAttr = parseAttributeCached( model, texIt->second, bufferViewCache, bufferParent );
-        texAttr->setName( Qt3DCore::QAttribute::defaultTextureCoordinateAttributeName() );
-        geom->addAttribute( texAttr );
+        Qt3DCore::QAttribute *texAttr = parseAttributeCached( model, texIt->second, bufferViewCache, bufferParent, errors );
+        if ( texAttr )
+        {
+          texAttr->setName( Qt3DCore::QAttribute::defaultTextureCoordinateAttributeName() );
+          geom->addAttribute( texAttr );
+        }
       }
 
       Qt3DCore::QAttribute *indexAttribute = nullptr;
       if ( primitive.indices != -1 )
       {
-        indexAttribute = parseAttributeCached( model, primitive.indices, bufferViewCache, bufferParent );
-        geom->addAttribute( indexAttribute );
+        indexAttribute = parseAttributeCached( model, primitive.indices, bufferViewCache, bufferParent, errors );
+        if ( indexAttribute )
+          geom->addAttribute( indexAttribute );
       }
 
       result.push_back( { std::move( geom ), std::move( material ), currentTransform } );

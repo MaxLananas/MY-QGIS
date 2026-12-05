@@ -31,7 +31,6 @@
 #include "qgsbox3d.h"
 
 #include <QString>
-#include <QTime>
 
 #define SIP_NO_FILE
 
@@ -87,7 +86,7 @@ struct QgsChunkNodeId
     int z = 0;
     long long uniqueId = -1;
 
-    //! Returns textual representation of the node ID in form of "Z/X/Y"
+    //! Returns textual representation of the node ID in form of "D/X/Y" (or the unique ID as a number)
     QString text() const
     {
       if ( uniqueId != -1 )
@@ -166,7 +165,7 @@ class QgsChunkNode
     QgsChunkNodeId tileId() const { return mNodeId; }
     //! Returns pointer to the parent node. Parent is NULLPTR in the root node
     QgsChunkNode *parent() const { return mParent; }
-    //! Returns number of children of the node (returns -1 if the node has not yet been populated with populateChildren())
+    //! Returns number of children of the node (returns 0 if the node has not yet been populated with populateChildren())
     int childCount() const { return mChildren.count(); }
     //! Returns array of the four children. Children may be NULLPTR if they were not created yet
     QgsChunkNode *const *children() const { return mChildren.constData(); }
@@ -187,7 +186,7 @@ class QgsChunkNode
     QgsChunkQueueJob *updateJob() const { return mUpdateJob; }
 
     //! Returns TRUE if all child chunks are available and thus this node could be swapped to the child nodes
-    bool allChildChunksResident( QTime currentTime ) const;
+    bool allChildChunksResident() const;
 
     //! Returns whether the child nodes have been populated already
     bool hasChildrenPopulated() const { return mChildrenPopulated; }
@@ -201,8 +200,8 @@ class QgsChunkNode
     //! how deep is the node in the tree (zero means root node, every level adds one)
     int level() const;
 
-    //! Returns list of all descendants (recursive, not just direct children)
-    QList<QgsChunkNode *> descendants();
+    //! Returns this node and all its descendants (recursive, not just direct children)
+    QList<QgsChunkNode *> descendants() const;
 
     //
     // changes of states in the state machine (see State enum)
@@ -289,7 +288,6 @@ class QgsChunkNode
 
     QgsChunkQueueJob *mUpdateJob = nullptr; //!< Background job recreating entity (not null <=> Updating state)
 
-    QTime mEntityCreatedTime;
     bool mHasData = true; //!< Whether there are (will be) any data in this node and so whether it makes sense to load this node
 
     bool mCreatingChildren = false; //!< Whether the chunk loader is currently creating child nodes of this node.

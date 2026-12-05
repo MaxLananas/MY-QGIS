@@ -125,7 +125,10 @@ void QgsMesh3DSymbol::readXml( const QDomElement &elem, const QgsReadWriteContex
   mVerticalScale = elemAdvancedSettings.attribute( "vertical-scale" ).toDouble();
   mVerticalDatasetGroupIndex = elemAdvancedSettings.attribute( "vertical-group-index" ).toInt();
   mIsVerticalMagnitudeRelative = elemAdvancedSettings.attribute( "vertical-relative" ).toInt();
-  mRenderingStyle = static_cast<QgsMesh3DSymbol::RenderingStyle>( elemAdvancedSettings.attribute( u"texture-type"_s ).toInt() );
+  const int renderingStyle = elemAdvancedSettings.attribute( u"texture-type"_s ).toInt();
+  mRenderingStyle = renderingStyle >= static_cast<int>( QgsMesh3DSymbol::RenderingStyle::SingleColor ) && renderingStyle <= static_cast<int>( QgsMesh3DSymbol::RenderingStyle::ColorRamp2DRendering )
+                      ? static_cast<QgsMesh3DSymbol::RenderingStyle>( renderingStyle )
+                      : QgsMesh3DSymbol::RenderingStyle::SingleColor;
   mColorRampShader.readXml( elemAdvancedSettings.firstChildElement( "colorrampshader" ), context );
   mColorRampShader.setMinimumValue( elemAdvancedSettings.attribute( u"min-color-ramp-shader"_s ).toDouble() );
   mColorRampShader.setMaximumValue( elemAdvancedSettings.attribute( u"max-color-ramp-shader"_s ).toDouble() );

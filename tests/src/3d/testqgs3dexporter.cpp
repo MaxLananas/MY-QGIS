@@ -13,6 +13,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <limits>
+
 #include "qgs3d.h"
 #include "qgs3dexportobject.h"
 #include "qgs3dmapscene.h"
@@ -51,6 +53,10 @@ class TestQgs3DExporter : public QgsTest
     void cleanupTestCase(); // will be called after the last testfunction was executed.
     void testExportObjectToObj();
     void testExportObjectToStl();
+    void testIncompleteBuffers_data();
+    void testIncompleteBuffers();
+    void testInvalidTriangleIndices();
+    void testExportPointObjects();
     void test3DSceneExporter();
     void test3DSceneExporterBig();
     void test3DSceneExporterFlatTerrain();
@@ -104,6 +110,83 @@ void TestQgs3DExporter::initTestCase()
 void TestQgs3DExporter::cleanupTestCase()
 {
   QgsApplication::exitQgis();
+}
+
+void TestQgs3DExporter::testIncompleteBuffers_data()
+{
+  QTest::addColumn<int>( "coordinateCount" );
+  for ( int count = 0; count <= 11; ++count )
+    QTest::newRow( qPrintable( QString::number( count ) ) ) << count;
+}
+
+void TestQgs3DExporter::testIncompleteBuffers()
+{
+  QFETCH( int, coordinateCount );
+  const QVector<float> coordinates( coordinateCount, 1.0f );
+  const int expectedCoordinateCount = coordinateCount - coordinateCount % 3;
+  Qgs3DExportObject object( u"incomplete"_s );
+  object.setupLine( coordinates );
+  QCOMPARE( object.vertexPosition().size(), expectedCoordinateCount );
+  QCOMPARE( object.indexes().size(), expectedCoordinateCount / 3 );
+
+  object.setupNormalCoordinates( coordinates, QMatrix4x4() );
+  QCOMPARE( object.normals().size(), expectedCoordinateCount );
+  object.setupPoint( coordinates );
+  QCOMPARE( object.vertexPosition().size(), expectedCoordinateCount );
+  QCOMPARE( object.indexes().size(), expectedCoordinateCount / 3 );
+}
+
+void TestQgs3DExporter::testInvalidTriangleIndices()
+{
+  const QVector<float> coordinates = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 99, 99 };
+  const QVector<uint> indices = { 0, 1, 2, 0, 1, 3, 0, 0, 1, 0, 1, std::numeric_limits<uint>::max(), 0, 1 };
+  Qgs3DExportObject object( u"invalid_indices"_s );
+  object.setupTriangle( coordinates, indices, QMatrix4x4() );
+  const QVector<uint> expected = { 0, 1, 2 };
+  QCOMPARE( object.indexes(), expected );
+  QCOMPARE( object.vertexPosition().size(), 9 );
+
+  float minX = 0, minY = 0, minZ = 0, maxX = 0, maxY = 0, maxZ = 0;
+  object.objectBounds( minX, minY, minZ, maxX, maxY, maxZ );
+  QCOMPARE( maxX, 1.0f );
+  QCOMPARE( maxY, 1.0f );
+  QCOMPARE( maxZ, 0.0f );
+
+  for ( Qgis::Export3DSceneFormat format : { Qgis::Export3DSceneFormat::Obj, Qgis::Export3DSceneFormat::StlAscii } )
+  {
+    QString actual;
+    QTextStream stream( &actual );
+    object.saveTo( stream, 1.0f, QVector3D(), format );
+    stream.flush();
+    if ( format == Qgis::Export3DSceneFormat::Obj )
+      QCOMPARE( actual.count( u"\nf "_s ), 1 );
+    else
+      QCOMPARE( actual.count( u"facet normal"_s ), 1 );
+  }
+}
+
+void TestQgs3DExporter::testExportPointObjects()
+{
+  Qgs3DExportObject object( u"points"_s );
+  object.setupPoint( { 1, 2, 3, 4, 5, 6 } );
+  const QVector<uint> expected = { 0, 1 };
+  QCOMPARE( object.indexes(), expected );
+  QCOMPARE( object.type(), Qgs3DExportObject::Points );
+
+  QString actual;
+  QTextStream stream( &actual );
+  object.saveTo( stream, 1.0f, QVector3D() );
+  stream.flush();
+  QVERIFY( actual.contains( u"v 1 2 3\n"_s ) );
+  QVERIFY( actual.contains( u"v 4 5 6\n"_s ) );
+  QVERIFY( actual.contains( u"p -2 -1\n"_s ) );
+
+  object.setupPoint( { 7, 8, 9 } );
+  const QVector<uint> singlePoint = { 0 };
+  QCOMPARE( object.indexes(), singlePoint );
+  object.setupPoint( {} );
+  QVERIFY( object.indexes().isEmpty() );
+  QVERIFY( object.vertexPosition().isEmpty() );
 }
 
 void TestQgs3DExporter::doObjectExport( const Qgis::Export3DSceneFormat &exportFormat )

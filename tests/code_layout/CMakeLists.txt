@@ -18,3 +18,10 @@ if (WITH_APIDOC)
     ADD_PYTHON_TEST(PyQgsSipCoverage ${CMAKE_SOURCE_DIR}/tests/code_layout/test_qgssipcoverage.py)
   endif()
 endif()
+
+# This converter test uses only the Python standard library, not QGIS bindings.
+if (Python_EXECUTABLE)
+  add_test(NAME qgis_symbol_xml2db
+    COMMAND ${Python_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tests/code_layout/test_symbol_xml2db.py)
+  set_tests_properties(qgis_symbol_xml2db PROPERTIES FIXTURES_REQUIRED SOURCETREE)
+endif()

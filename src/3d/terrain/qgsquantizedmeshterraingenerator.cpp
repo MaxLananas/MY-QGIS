@@ -102,7 +102,7 @@ float QgsQuantizedMeshTerrainGenerator::rootChunkError( const Qgs3DMapSettings &
 void QgsQuantizedMeshTerrainGenerator::rootChunkHeightRange( float &hMin, float &hMax ) const
 {
   hMin = mMetadata->mBoundingVolume.bounds().zMinimum();
-  hMax = mMetadata->mBoundingVolume.bounds().xMaximum();
+  hMax = mMetadata->mBoundingVolume.bounds().zMaximum();
 }
 float QgsQuantizedMeshTerrainGenerator::heightAt( double x, double y, const Qgs3DRenderContext &context ) const
 {
@@ -126,13 +126,23 @@ float QgsQuantizedMeshTerrainGenerator::heightAt( double x, double y, const Qgs3
 
   uri = sceneTile.baseUrl().resolved( uri ).toString();
   QByteArray content = index.retrieveContent( uri );
-  QgsQuantizedMeshTile qmTile( content );
-  qmTile.removeDegenerateTriangles();
-  QgsMesh mesh = qmTile.toMesh( zoomedMatrix.tileExtent( tileXyz ) );
-  QgsTriangularMesh triMesh;
-  triMesh.update( &mesh );
 
-  return QgsMeshLayerUtils::interpolateZForPoint( triMesh, point.x(), point.y() );
+  try
+  {
+    QgsQuantizedMeshTile qmTile( content );
+    qmTile.removeDegenerateTriangles();
+    QgsMesh mesh = qmTile.toMesh( zoomedMatrix.tileExtent( tileXyz ) );
+    QgsTriangularMesh triMesh;
+    triMesh.update( &mesh );
+
+    return QgsMeshLayerUtils::interpolateZForPoint( triMesh, point.x(), point.y() );
+  }
+  catch ( const QgsQuantizedMeshParsingException & )
+  {
+    // missing or corrupt tile content behaves like a missing elevation sample
+    QgsDebugError( u"Failed to parse tile content for height sampling at %1, %2"_s.arg( x ).arg( y ) );
+    return 0;
+  }
 }
 
 QFuture<QgsChunkLoaderResult> QgsQuantizedMeshTerrainGenerator::loadChunk( QgsChunkNode *node )
@@ -204,13 +214,23 @@ QgsTerrainTileEntity *QgsQuantizedMeshTerrainGenerator::loadEntityInWorker(
     if ( !errors.isEmpty() )
     {
       QgsDebugError( "gltf load errors: " + errors.join( '\n' ) );
+      delete gltfEntity;
+      return nullptr;
+    }
+
+    if ( !gltfEntity || gltfEntity->children().isEmpty() )
+    {
+      delete gltfEntity;
       return nullptr;
     }
 
     QgsTerrainTileEntity *terrainEntity = new QgsTerrainTileEntity( node->tileId() );
-    // We count on only having one mesh.
-    Q_ASSERT( gltfEntity->children().size() == 1 );
-    gltfEntity->children()[0]->setParent( terrainEntity );
+    // Normally there is a single mesh child; reparent whatever the loader produced
+    // so nothing is left behind when the model shape differs from the expectation.
+    const QList<QObject *> meshChildren = gltfEntity->children();
+    for ( QObject *child : meshChildren )
+      child->setParent( terrainEntity );
+    delete gltfEntity;
 
     QgsGeoTransform *transform = new QgsGeoTransform;
     transform->setGeoTranslation( chunkOrigin );
@@ -257,11 +277,18 @@ Qt3DCore::QEntity *QgsQuantizedMeshTerrainGenerator::finishEntity( QgsTerrainTil
     }
     // Get the child that actually has the mesh and add the texture
     Qt3DCore::QEntity *gltfEntity = entity->findChild<Qt3DCore::QEntity *>();
-    // Remove default material
-    auto oldMaterial = gltfEntity->componentsOfType<QgsMetalRoughMaterial>();
-    Q_ASSERT( oldMaterial.size() > 0 );
-    gltfEntity->removeComponent( oldMaterial[0] );
-    gltfEntity->addComponent( material );
+    if ( gltfEntity )
+    {
+      // Remove default material
+      const auto oldMaterial = gltfEntity->componentsOfType<QgsMetalRoughMaterial>();
+      if ( !oldMaterial.isEmpty() )
+        gltfEntity->removeComponent( oldMaterial[0] );
+      gltfEntity->addComponent( material );
+    }
+    else
+    {
+      delete material;
+    }
   }
   return entity;
 }

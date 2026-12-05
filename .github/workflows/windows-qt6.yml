@@ -1,32 +1,46 @@
 ---
 name: 🪟 Windows Qt6
+
+# Publish test bundles directly to Releases, not multi-GB Actions artifacts.
+# The path-filtered push trigger also allows bootstrapping this workflow on
+# the working branch without editing the default branch.
 on:
+  workflow_dispatch:
   push:
     branches:
-      - master
-      - release-**
-  pull_request:
-  release:
-    types: ['published']
+      - arena/11fc69e5-my-qgis
+    paths:
+      - .github/workflows/windows-qt6.yml
+      - scripts/windows/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  packages: write
+  contents: write
+  checks: write
+  packages: read
 
 jobs:
   build:
     name: build (windows)
-    runs-on: blacksmith-4vcpu-windows-2025
+    runs-on: windows-2022
+    timeout-minutes: 360
 
     steps:
       - name: 🐣 Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
+          submodules: recursive
           persist-credentials: false
+
+      - name: Validate release scripts before installing dependencies
+        shell: bash
+        run: |
+          python -m unittest discover -s scripts/build-perf -p test_compile_diagnosis.py -v 2>&1 | tee preflight.log
+          pwsh -NoProfile -File scripts/windows/validate-release-scripts.ps1 2>&1 | tee -a preflight.log
 
       - name: 🔨 Uninstall system cmake
         shell: bash
@@ -56,7 +70,7 @@ jobs:
         uses: hendrikmuhs/ccache-action@f09c25b45002a07be2955cbe52e8cee55643f89d #v1.2
         with:
           max-size: 1G
-          key: build-ccache-win64-qt6-${{ github.event.pull_request.base.ref || github.ref_name }}
+          key: build-ccache-win64-qt6-${{ github.event.pull_request.base.ref || github.ref_name }}
           save: ${{ github.event_name == 'push' }}
 
       - name: 🛍️ Tune ccache configuration
@@ -64,6 +78,37 @@ jobs:
         run: |
           # To make ccache work properly with precompiled headers
           ccache --set-config sloppiness=pch_defines,time_macros,include_file_mtime,include_file_ctime
+
+      - name: 🧹 Free runner disk space
+        shell: bash
+        run: |
+          # The vcpkg dependency build (Qt and friends) exhausts the default
+          # free space of the hosted runner, so drop image contents this
+          # build never needs before configuring.
+          before=$(df -BG /c | tail -1 | awk '{print $4}' | tr -dc '0-9')
+          local_appdata=$(cygpath "$LOCALAPPDATA")
+          dirs=(
+            "/c/Android"
+            "/c/Program Files/Microsoft SQL Server"
+            "/c/Program Files (x86)/Microsoft SQL Server"
+            "/c/Program Files/MongoDB"
+            "/c/Program Files/Java"
+            "/c/Program Files (x86)/Java"
+            "/c/Program Files (x86)/Windows Kits/10/Debuggers"
+            "/c/Program Files/Microsoft SDKs/Azure/CLI2"
+            "$local_appdata/npm-cache"
+            "$local_appdata/pip/Cache"
+          )
+          for dir in "${dirs[@]}"; do
+            if [ -e "$dir" ]; then
+              rm -rf "$dir" && echo "Removed $dir"
+            fi
+          done
+          # Spectre-mitigation libraries are several GBs and unused here
+          find "/c/Program Files/Microsoft Visual Studio/2022/Enterprise/VC/Tools/MSVC" \
+            -type d -name spectre -prune -exec rm -rf {} + 2>/dev/null || true
+          after=$(df -BG /c | tail -1 | awk '{print $4}' | tr -dc '0-9')
+          echo "Disk free: ${before}GB -> ${after}GB"
 
       - name: 🌱 Install dependencies and generate project files
         id: cmake-configure
@@ -78,95 +123,55 @@ jobs:
                 -B "${BUILD_DIR}" \
                 -G Ninja \
                 -D CMAKE_BUILD_TYPE=Release \
+                -D CMAKE_INSTALL_PREFIX="${SOURCE_DIR}/stage/QGIS" \
                 -D WITH_VCPKG=ON \
-                -D CREATE_ZIP=ON \
                 -D VCPKG_TARGET_TRIPLET=x64-windows-release \
                 -D VCPKG_HOST_TRIPLET=x64-windows-release \
                 -D WITH_DESKTOP=ON \
                 -D WITH_3D=ON \
                 -D WITH_BINDINGS=ON \
                 -D WITH_GEOGRAPHICLIB=OFF \
+                -D WITH_GRASS7=OFF \
+                -D WITH_GRASS8=OFF \
+                -D WITH_SERVER=OFF \
                 -D WITH_SFCGAL=ON \
                 -D ENABLE_TESTS=OFF \
                 -D USE_CCACHE=ON \
                 -D ENABLE_UNITY_BUILDS=OFF \
                 -D FLEX_EXECUTABLE="${SOURCE_DIR}/win_flex.exe" \
                 -D BISON_EXECUTABLE="${SOURCE_DIR}/win_bison.exe" \
-                -D USE_CCACHE=ON \
                 -D WITH_QTWEBENGINE=OFF \
-                -D VCPKG_INSTALL_OPTIONS="--x-buildtrees-root=C:/src" \
+                -D VCPKG_INSTALL_OPTIONS="--x-buildtrees-root=C:/src;--clean-after-build" \
                 -D "NUGET_USERNAME=${GITHUB_ACTOR}" \
-                -D NUGET_TOKEN=${{ secrets.GITHUB_TOKEN }}
+                -D NUGET_TOKEN=${{ secrets.GITHUB_TOKEN }} 2>&1 | tee configure.log
 
       - name: 🌋 Build
         shell: bash
         run: |
-          cmake --build "${{ github.workspace }}/build" --config Release
+          cmake --build "${{ github.workspace }}/build" --config Release --parallel 2 2>&1 | tee compile.log
 
-#      - uses: m-kuhn/action-tmate@patch-1
-#        if: failure()
+      - name: Install, relocate and smoke-test portable bundle
+        shell: pwsh
+        run: ./scripts/windows/package-test-release.ps1
 
-      - name: 📦 Package
-        shell: bash
-        run: |
-          cmake --build "${{ github.workspace }}/build" --target bundle --config Release
+      - name: Publish Windows test prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/windows/publish-test-release.ps1
 
-      - name: 📦 Create SDK
-#        if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
-        run: |
-          vcpkg.exe export --zip --output-dir=./sdk --x-install-root=./build/vcpkg_installed --x-manifest-root=vcpkg
-
-      - name: 📤 Upload sdk
-#        if: github.event_name == 'workflow_dispatch' || github.event_name == 'release'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-
-        with:
-          name: qgis-sdk-x64-windows
-          path: |
-            sdk/vcpkg-export-*.zip
-
-      - name: 📑 Upload dep build logs
-        id: upload-build-logs
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-
+      - name: Publish failure diagnosis
         if: failure()
-        with:
-          name: build-logs-x64-windows
-          path: |
-            C:/src/**/*.log
-
-      - name: 🧮 Report vcpkg build failures
-        if: failure() && github.event_name == 'pull_request'
-        uses: ./.github/actions/vcpkg_build_failures_report
-        with:
-          buildtrees-dir: C:/src
-          triplet: x64-windows
-          pr: ${{ github.event.number }}
-          artifact-url: ${{ steps.upload-build-logs.outputs.artifact-url }}
-          build-status: ${{ job.status }}
-          manifest-install-log: ${{ github.workspace }}/build/vcpkg-manifest-install.log
-          commit-sha: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: 📤 Upload bundle
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-
-        id: artifact-win64-qt6
-        with:
-          name: qgis-windows-qt6
-          archive: false
-          path: |
-            build/*-win64.zip
-
-
-      - name: Schedule download comment
-        uses: ./.github/actions/post_sticky_comment
-        if: github.event_name == 'pull_request'
-        with:
-          marker: mingw64-qt6
-          body: |
-            ### 🪟 Windows Qt6 builds
-            Download [Windows Qt6 builds of this PR for testing](${{ steps.artifact-win64-qt6.outputs.artifact-url }}).
-            To execute locally, unzip the downloaded zip file and run `bin\qgis-bin.exe` in the extracted directory.
-            You might be prompted by Windows Defender click "Run anyway"
-            *(Built from commit ${{ github.event.pull_request.head.sha }})*
-          pr: ${{ github.event.number }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python scripts/build-perf/compile_diagnosis.py \
+            configure.log compile.log package.log preflight.log \
+            build/vcpkg-manifest-install.log \
+            --dependency-root C:/src > diagnosis.txt
+          cat diagnosis.txt >> "$GITHUB_STEP_SUMMARY"
+          JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "build (windows)") | .id')
+          CR_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID" --jq '.check_run_url' | awk -F/ '{print $NF}')
+          jq -n --rawfile s diagnosis.txt '{output: {title: "Windows build failure diagnosis", summary: $s}}' > diagnosis.json
+          gh api --method PATCH "repos/$GITHUB_REPOSITORY/check-runs/$CR_ID" --input diagnosis.json >/dev/null

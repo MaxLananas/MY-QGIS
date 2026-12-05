@@ -15,7 +15,7 @@
 
 #include "qgschunklist_p.h"
 
-#include "qgschunknode.h"
+#include <QtGlobal>
 
 ///@cond PRIVATE
 
@@ -50,6 +50,8 @@ void QgsChunkList::insertEntry( QgsChunkListEntry *entry, QgsChunkListEntry *nex
     else
     {
       entry->prev = next->prev;
+      if ( entry->prev )
+        entry->prev->next = entry;
       next->prev = entry;
     }
     if ( next == mHead )

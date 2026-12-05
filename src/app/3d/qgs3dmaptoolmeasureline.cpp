@@ -34,6 +34,7 @@
 
 #include <QKeyEvent>
 #include <QString>
+#include <Qt3DRender/QCamera>
 
 #include "moc_qgs3dmaptoolmeasureline.cpp"
 

@@ -1,6 +1,6 @@
 /***************************************************************************
-  qgsvectorlayerchunkloader_p.h
-  --------------------------------------
+  qgsglobeutils_p.cpp
+  -------------------
   Date                 : September 2026
   Copyright            : (C) 2026 by Dominik Cindric
   Email                : viper dot miniq at gmail dot com
@@ -47,6 +47,8 @@ QgsChunkNodeId QgsGlobeUtils::findSmallestIdContainingExtent( const QgsRectangle
   while ( descended )
   {
     descended = false;
+    if ( id.d >= MAX_LEVEL )
+      break; // splitting further would overflow the node coordinates
     const int childCount = id.d == 0 ? 2 : 4;
     for ( int i = 0; i < childCount; ++i )
     {

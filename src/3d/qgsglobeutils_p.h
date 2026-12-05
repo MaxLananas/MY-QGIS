@@ -1,6 +1,6 @@
 /***************************************************************************
-  qgsvectorlayerchunkloader_p.h
-  --------------------------------------
+  qgsglobeutils_p.h
+  -----------------
   Date                 : September 2026
   Copyright            : (C) 2026 by Dominik Cindric
   Email                : viper dot miniq at gmail dot com
@@ -48,6 +48,12 @@ class QgsCoordinateTransform;
 class QgsGlobeUtils
 {
   public:
+    /**
+     * Deepest supported globe quadtree level. Splitting beyond it would overflow
+     * the signed node coordinates (x and y exhaust the int range at this level).
+     */
+    static constexpr int MAX_LEVEL = 31;
+
     //! Returns the lon/lat extent of the tile with the given \a id
     static QgsRectangle nodeIdToLonLatRect( QgsChunkNodeId id );
 

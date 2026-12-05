@@ -20,6 +20,13 @@ include_directories(SYSTEM
 add_subdirectory(sandbox)
 
 set(TESTS
+  testqgsbloomsettings.cpp
+  testqgsobj3dutils.cpp
+  testqgs3danimationsettings.cpp
+  testqgs3dterrainsettings.cpp
+  testqgscamerapose.cpp
+  testqgscrosssection.cpp
+  testqgsmesh3dsymbol.cpp
   testqgs3dannotationlayerrendering.cpp
   testqgs3dbackgrounds.cpp
   testqgs3dcameracontroller.cpp
@@ -40,6 +47,7 @@ set(TESTS
   testqgsmaterialregistry.cpp
   testqgsmesh3drendering.cpp
   testqgspointcloud3drendering.cpp
+  testqgsraycastresult.cpp
   testqgsrubberband3drendering.cpp
   testqgstessellator.cpp
   testqgstilingscheme.cpp
@@ -49,3 +57,31 @@ set(TESTS
 foreach(TESTSRC ${TESTS})
   add_qgis_test(${TESTSRC} MODULE 3d LINKEDLIBRARIES qgis_3d)
 endforeach(TESTSRC)
+
+# The private list has no exported symbols, so compile its implementation into
+# this focused test instead of exporting implementation details from qgis_3d.
+add_qgis_test(testqgschunklist.cpp MODULE 3d)
+target_sources(test_3d_chunklist PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunklist_p.cpp)
+target_include_directories(test_3d_chunklist PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/chunks)
+
+# Ray casting helpers are private, non-exported functions. Compile them into
+# the test as well so the same checks work with hidden visibility and on MSVC.
+add_qgis_test(testqgsraycastingutils.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
+target_sources(test_3d_raycastingutils PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/qgsraycastingutils.cpp)
+
+# QgsChunkNode is a private implementation detail without exported symbols;
+# compile it and its queue entry helper into the focused test.
+add_qgis_test(testqgschunknode.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
+target_sources(test_3d_chunknode PRIVATE
+  ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunkloader.cpp
+  ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunknode.cpp
+  ${CMAKE_SOURCE_DIR}/src/3d/chunks/qgschunklist_p.cpp
+)
+
+# QgsTessellateAlgorithm has no export macro; compile it into the test.
+add_qgis_test(testqgs3dalgorithms.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
+target_sources(test_3d_3dalgorithms PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/processing/qgsalgorithmtessellate.cpp)
+
+# QgsGlobeUtils is a private helper without exported symbols; compile it into the test.
+add_qgis_test(testqgsglobeutils.cpp MODULE 3d LINKEDLIBRARIES qgis_3d)
+target_sources(test_3d_globeutils PRIVATE ${CMAKE_SOURCE_DIR}/src/3d/qgsglobeutils_p.cpp)

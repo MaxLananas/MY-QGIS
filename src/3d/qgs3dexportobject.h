@@ -75,13 +75,17 @@ class _3D_EXPORT Qgs3DExportObject
     //! sets line indexes and positions coordinates
     void setupLine( const QVector<float> &positionsBuffer );
 
-    //! sets triangle indexes and positions coordinates
+    /**
+     * Sets triangle indices and position coordinates.
+     * Incomplete vertices and triangles, invalid vertex references and triangles
+     * with repeated indices are ignored.
+     */
     void setupTriangle( const QVector<float> &positionsBuffer, const QVector<uint> &facesIndexes, const QMatrix4x4 &transform );
 
     //! sets point positions coordinates
     void setupPoint( const QVector<float> &positionsBuffer );
 
-    //! Sets normal coordinates for each vertex
+    //! Sets normal coordinates for each vertex, ignoring an incomplete trailing normal.
     void setupNormalCoordinates( const QVector<float> &normalsBuffer, const QMatrix4x4 &transform );
     //! Sets texture coordinates for each vertex
     void setupTextureCoordinates( const QVector<float> &texturesBuffer );

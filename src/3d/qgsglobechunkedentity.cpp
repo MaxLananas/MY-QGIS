@@ -319,7 +319,7 @@ QFuture<QVector<QgsChunkNode *>> QgsGlobeChunkLoader::createChildren( QgsChunkNo
     QgsChunkNode *east = new QgsChunkNode( eastId, QgsBox3D( -mRadius.x(), 0, -mRadius.z(), mRadius.x(), mRadius.y(), mRadius.z() ), error, node );
     children << west << east;
   }
-  else if ( node->error() > mMapSettings->terrainSettings()->maximumGroundError() )
+  else if ( node->error() > mMapSettings->terrainSettings()->maximumGroundError() && node->tileId().d < QgsGlobeUtils::MAX_LEVEL )
   {
     QgsChunkNodeId nid = node->tileId();
 

@@ -46,7 +46,8 @@ QgsGeometry QgsCrossSection::asGeometry( const QgsCoordinateTransform *ct ) cons
       mStartPoint + vec * mHalfWidth,
       mEndPoint + vec * mHalfWidth,
       mEndPoint - vec * mHalfWidth,
-      mStartPoint - vec * mHalfWidth
+      mStartPoint - vec * mHalfWidth,
+      mStartPoint + vec * mHalfWidth // close the ring so the polygon is OGC-valid
     };
     // clang-format on
     geom = QgsGeometry( new QgsPolygon( new QgsLineString( points ) ) );

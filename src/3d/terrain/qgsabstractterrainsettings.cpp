@@ -15,6 +15,8 @@
 
 #include "qgsabstractterrainsettings.h"
 
+#include <cmath>
+
 #include "qgis.h"
 
 #include <QDomElement>
@@ -38,11 +40,22 @@ void QgsAbstractTerrainSettings::writeCommonProperties( QDomElement &element, co
 
 void QgsAbstractTerrainSettings::readCommonProperties( const QDomElement &element, const QgsReadWriteContext & )
 {
-  mTerrainVerticalScale = element.attribute( u"exaggeration"_s, u"1"_s ).toDouble();
-  mMapTileResolution = element.attribute( u"texture-size"_s, u"512"_s ).toInt();
-  mMaxTerrainScreenError = element.attribute( u"max-terrain-error"_s, u"3"_s ).toDouble();
-  mMaxTerrainGroundError = element.attribute( u"max-ground-error"_s, u"1"_s ).toDouble();
-  mTerrainElevationOffset = element.attribute( u"elevation-offset"_s, u"0.0"_s ).toDouble();
+  // fall back to the documented defaults when a hand-edited project file
+  // carries non-finite or out-of-range values
+  const double verticalScale = element.attribute( u"exaggeration"_s, u"1"_s ).toDouble();
+  mTerrainVerticalScale = std::isfinite( verticalScale ) ? verticalScale : 1.0;
+
+  const int mapTileResolution = element.attribute( u"texture-size"_s, u"512"_s ).toInt();
+  mMapTileResolution = mapTileResolution > 0 ? mapTileResolution : 512;
+
+  const double screenError = element.attribute( u"max-terrain-error"_s, u"3"_s ).toDouble();
+  mMaxTerrainScreenError = std::isfinite( screenError ) ? screenError : 3.0;
+
+  const double groundError = element.attribute( u"max-ground-error"_s, u"1"_s ).toDouble();
+  mMaxTerrainGroundError = std::isfinite( groundError ) ? groundError : 1.0;
+
+  const double elevationOffset = element.attribute( u"elevation-offset"_s, u"0.0"_s ).toDouble();
+  mTerrainElevationOffset = std::isfinite( elevationOffset ) ? elevationOffset : 0.0;
 }
 
 void QgsAbstractTerrainSettings::copyCommonProperties( const QgsAbstractTerrainSettings *source )

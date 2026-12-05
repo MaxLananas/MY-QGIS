@@ -66,6 +66,14 @@ QFuture<QVector<QgsChunkNode *>> QgsQuadtreeChunkLoader::createChildren( QgsChun
     return QtFuture::makeReadyValueFuture( children );
 
   const QgsChunkNodeId nodeId = node->tileId();
+
+  // Child coordinates are stored as ints: splitting past depth 31 would
+  // overflow x * 2 + dx in the child node id, so stop there even without
+  // an explicit max level
+  constexpr int MAX_QUADTREE_LEVEL = 31;
+  if ( nodeId.d >= MAX_QUADTREE_LEVEL )
+    return QtFuture::makeReadyValueFuture( children );
+
   const float childError = node->error() / 2;
   QgsVector3D center = box3D.center();
 

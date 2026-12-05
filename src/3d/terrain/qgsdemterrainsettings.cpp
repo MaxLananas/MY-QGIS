@@ -15,6 +15,8 @@
 
 #include "qgsdemterrainsettings.h"
 
+#include <cmath>
+
 #include "qgs3drendercontext.h"
 #include "qgsdemterraingenerator.h"
 #include "qgsrasterlayer.h"
@@ -43,16 +45,24 @@ void QgsDemTerrainSettings::readXml( const QDomElement &element, const QgsReadWr
   if ( element.hasAttribute( u"layer"_s ) )
   {
     mLayer = QgsMapLayerRef( element.attribute( u"layer"_s ) );
-    mResolution = element.attribute( u"resolution"_s ).toInt();
-    mSkirtHeight = element.attribute( u"skirt-height"_s ).toDouble();
+    const int resolution = element.attribute( u"resolution"_s ).toInt();
+    if ( resolution > 0 )
+      mResolution = resolution; // a non-positive resolution would divide by zero when sampling
+    const double skirtHeight = element.attribute( u"skirt-height"_s ).toDouble();
+    if ( std::isfinite( skirtHeight ) )
+      mSkirtHeight = skirtHeight;
   }
   else
   {
     // restore old project
     const QDomElement elemTerrainGenerator = element.firstChildElement( u"generator"_s );
     mLayer = QgsMapLayerRef( elemTerrainGenerator.attribute( u"layer"_s ) );
-    mResolution = elemTerrainGenerator.attribute( u"resolution"_s ).toInt();
-    mSkirtHeight = elemTerrainGenerator.attribute( u"skirt-height"_s ).toDouble();
+    const int resolution = elemTerrainGenerator.attribute( u"resolution"_s ).toInt();
+    if ( resolution > 0 )
+      mResolution = resolution;
+    const double skirtHeight = elemTerrainGenerator.attribute( u"skirt-height"_s ).toDouble();
+    if ( std::isfinite( skirtHeight ) )
+      mSkirtHeight = skirtHeight;
   }
 
   readCommonProperties( element, context );

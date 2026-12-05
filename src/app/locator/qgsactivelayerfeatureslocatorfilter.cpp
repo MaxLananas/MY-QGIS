@@ -23,6 +23,7 @@
 #include "qgsiconutils.h"
 #include "qgslocatorwidget.h"
 #include "qgsmapcanvas.h"
+#include "qgsproject.h"
 #include "qgssettings.h"
 
 #include <QSpinBox>
@@ -60,9 +61,24 @@ QString QgsActiveLayerFeaturesLocatorFilter::fieldRestriction( QString &searchSt
 QStringList QgsActiveLayerFeaturesLocatorFilter::prepare( const QString &string, const QgsLocatorContext &context )
 {
   mFieldsCompletion.clear();
+  // stale state from a previous prepare() must never leak into fetchResults
+  // (every early return below must leave mFidLookup at -1)
+  mFidLookup = -1;
+  // fetchResults() consumes the display-title iterator unconditionally:
+  // an early return below must never leave a PREVIOUS layer's snapshot
+  // iterator (possibly half-consumed by a canceled search) to iterate
+  mDisplayTitleIterator = QgsFeatureIterator();
+
+  // A whole-number search string is interpreted as a feature ID lookup:
+  // short strings must not be skipped by the short-string guard below when
+  // they are pure numbers (a 1-2 digit FID is a legitimate jump target)
+  const QString trimmedString = string.trimmed();
+  bool fidOk = false;
+  const qlonglong fidCandidate = trimmedString.toLongLong( &fidOk );
+  const bool fidLookupCandidate = ( fidOk && fidCandidate >= 0 && !trimmedString.startsWith( '@' ) && !trimmedString.contains( ' ' ) );
 
   // Normally skip very short search strings, unless when specifically searching using this filter or try to match fields
-  if ( string.length() < 3 && !context.usingPrefix && !string.startsWith( '@' ) )
+  if ( string.length() < 3 && !context.usingPrefix && !string.startsWith( '@' ) && !fidLookupCandidate )
     return QStringList();
 
   QgsSettings settings;
@@ -74,6 +90,11 @@ QStringList QgsActiveLayerFeaturesLocatorFilter::prepare( const QString &string,
 
   if ( !layer->flags().testFlag( QgsMapLayer::Searchable ) )
     return QStringList();
+
+  // only commit the FID lookup once a layer has been successfully prepared
+  // in THIS call: mLayerId/mLayerIcon/mDispExpression/mContext below all
+  // belong to it, and the jump must never target a stale layer
+  mFidLookup = fidLookupCandidate ? fidCandidate : -1;
 
   mLayerIsSpatial = layer->isSpatial();
   mDispExpression = QgsExpression( layer->displayExpression() );
@@ -174,6 +195,43 @@ void QgsActiveLayerFeaturesLocatorFilter::fetchResults( const QString &string, c
   QgsFeature f;
   QString searchString = string;
   fieldRestriction( searchString );
+
+  // direct feature ID lookup: an integer search string offers to jump
+  // straight to that feature, regardless of its display expression
+  if ( mFidLookup >= 0 )
+  {
+    // resolve the layer captured at prepare() time — the active layer may
+    // have changed between prepare() and fetchResults(), and every other
+    // piece of state here (expression context, icon, userData) belongs to it
+    if ( QgsVectorLayer *layer = qobject_cast<QgsVectorLayer *>( QgsProject::instance()->mapLayer( mLayerId ) ) )
+    {
+      QgsFeatureRequest fidRequest;
+      fidRequest.setFilterFid( mFidLookup );
+      // the result only needs the id and the display-expression value:
+      // skip the geometry blob unless the display expression needs it
+      if ( !mDispExpression.needsGeometry() )
+        fidRequest.setFlags( Qgis::FeatureRequestFlag::NoGeometry );
+      QgsFeatureIterator fidIterator = layer->getFeatures( fidRequest );
+      QgsFeature fidFeature;
+      if ( fidIterator.nextFeature( fidFeature ) )
+      {
+        QgsLocatorResult result;
+        result.displayString = tr( "Jump to feature #%1" ).arg( mFidLookup );
+        mContext.setFeature( fidFeature );
+        const QVariant displayValue = mDispExpression.isValid() ? mDispExpression.evaluate( &mContext ) : QVariant();
+        if ( displayValue.isValid() && !displayValue.toString().isEmpty() )
+          result.description = displayValue.toString();
+        result.setUserData(
+          QVariantMap( { { u"type"_s, QVariant::fromValue( ResultType::Feature ) }, { u"feature_id"_s, fidFeature.id() }, { u"layer_id"_s, mLayerId }, { u"layer_is_spatial"_s, mLayerIsSpatial } } )
+        );
+        result.icon = mLayerIcon;
+        result.score = 1.0;
+        if ( mLayerIsSpatial )
+          result.actions << QgsLocatorResult::ResultAction( OpenForm, tr( "Open form…" ) );
+        emit resultFetched( result );
+      }
+    }
+  }
 
   // propose available fields for restriction
   for ( const QString &field : std::as_const( mFieldsCompletion ) )
