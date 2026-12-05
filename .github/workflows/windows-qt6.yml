@@ -36,6 +36,12 @@ jobs:
           submodules: recursive
           persist-credentials: false
 
+      - name: Validate release scripts before installing dependencies
+        shell: bash
+        run: |
+          python -m unittest discover -s scripts/build-perf -p test_compile_diagnosis.py -v 2>&1 | tee preflight.log
+          pwsh -NoProfile -File scripts/windows/validate-release-scripts.ps1 2>&1 | tee -a preflight.log
+
       - name: 🔨 Uninstall system cmake
         shell: bash
         run: |
@@ -129,13 +135,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for log in configure.log compile.log package.log; do
-            if [ -f "$log" ]; then
-              echo "=== $log ==="
-              python scripts/build-perf/compile_diagnosis.py "$log"
-            fi
-          done > diagnosis.txt
-          python -c 'from pathlib import Path; p=Path("diagnosis.txt"); p.write_text(p.read_text(encoding="utf-8")[-15000:], encoding="utf-8")'
+          python scripts/build-perf/compile_diagnosis.py \
+            configure.log compile.log package.log preflight.log \
+            build/vcpkg-manifest-install.log \
+            --dependency-root C:/src > diagnosis.txt
           cat diagnosis.txt >> "$GITHUB_STEP_SUMMARY"
           JOB_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.name == "build (windows)") | .id')
           CR_ID=$(gh api "repos/$GITHUB_REPOSITORY/actions/jobs/$JOB_ID" --jq '.check_run_url' | awk -F/ '{print $NF}')

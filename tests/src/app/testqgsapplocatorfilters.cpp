@@ -271,9 +271,9 @@ void TestQgsAppLocatorFilters::testFidJump()
   // existing FID: top result is the direct jump
   QList<QgsLocatorResult> results = gatherResults( &filter, u"2"_s, context );
   QCOMPARE( results.count(), 1 );
-  QCOMPARE( results.at( 0 ).displayString(), u"Jump to feature #2"_s );
+  QCOMPARE( results.at( 0 ).displayString, u"Jump to feature #2"_s );
   QCOMPARE( results.at( 0 ).userData().toMap().value( u"feature_id"_s ).value<QgsFeatureId>(), static_cast<QgsFeatureId>( 2 ) );
-  QCOMPARE( results.at( 0 ).score(), 1.0 );
+  QCOMPARE( results.at( 0 ).score, 1.0 );
 
   // non-existent FID: no jump result
   results = gatherResults( &filter, u"99"_s, context );
@@ -282,7 +282,7 @@ void TestQgsAppLocatorFilters::testFidJump()
   // single digit must not be skipped by the short-string guard
   results = gatherResults( &filter, u"1"_s, context );
   QCOMPARE( results.count(), 1 );
-  QCOMPARE( results.at( 0 ).displayString(), u"Jump to feature #1"_s );
+  QCOMPARE( results.at( 0 ).displayString, u"Jump to feature #1"_s );
 
   // negative and non-integer strings: no FID lookup
   results = gatherResults( &filter, u"-2"_s, context );
