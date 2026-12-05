@@ -20,6 +20,7 @@ include_directories(SYSTEM
 add_subdirectory(sandbox)
 
 set(TESTS
+  testqgs3dmapsettings.cpp
   testqgsbloomsettings.cpp
   testqgscolorgradingsettings.cpp
   testqgsobj3dutils.cpp
