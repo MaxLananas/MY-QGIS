@@ -16,6 +16,7 @@
 #include "qgstest.h"
 
 #include <QString>
+#include <QStringList>
 
 using namespace Qt::StringLiterals;
 
