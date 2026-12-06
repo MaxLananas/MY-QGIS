@@ -13,7 +13,13 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <memory>
+
+#include "qgscoordinatereferencesystem.h"
+#include "qgscoordinatetransformcontext.h"
 #include "qgsdemterraingenerator.h"
+#include "qgsrasterlayer.h"
+#include "qgsrectangle.h"
 #include "qgstest.h"
 
 #include <QString>
@@ -33,6 +39,8 @@ class TestQgsDemTerrainGenerator : public QgsTest
     void initTestCase();
     void cleanupTestCase();
     void resolutionClampsToUsableMinimum();
+    void invalidWhenExtentDoesNotOverlapLayer();
+    void cloneCopiesConfiguration();
 };
 
 void TestQgsDemTerrainGenerator::initTestCase()
@@ -63,6 +71,54 @@ void TestQgsDemTerrainGenerator::resolutionClampsToUsableMinimum()
 
   generator.setResolution( -5 );
   QCOMPARE( generator.resolution(), 2 );
+}
+
+void TestQgsDemTerrainGenerator::invalidWhenExtentDoesNotOverlapLayer()
+{
+  QgsRasterLayer layer( QString( TEST_DATA_DIR ) + u"/3d/dtm.tif"_s, u"dtm"_s );
+  QVERIFY( layer.isValid() );
+  QVERIFY( layer.crs().isValid() );
+
+  QgsDemTerrainGenerator generator;
+  generator.setLayer( &layer );
+  generator.setCrs( layer.crs(), QgsCoordinateTransformContext() );
+
+  // an extent far away from the DEM cannot produce a usable tiling scheme
+  generator.setExtent( QgsRectangle( 1e7, 1e7, 1e7 + 1000, 1e7 + 1000 ) );
+  QVERIFY( !generator.isValid() );
+
+  // the layer's own extent overlaps the data and is valid
+  generator.setExtent( layer.extent() );
+  QVERIFY( generator.isValid() );
+
+  // a generator without a layer stays invalid
+  QgsDemTerrainGenerator noLayer;
+  noLayer.setCrs( layer.crs(), QgsCoordinateTransformContext() );
+  QVERIFY( !noLayer.isValid() );
+}
+
+void TestQgsDemTerrainGenerator::cloneCopiesConfiguration()
+{
+  QgsRasterLayer layer( QString( TEST_DATA_DIR ) + u"/3d/dtm.tif"_s, u"dtm"_s );
+  QVERIFY( layer.isValid() );
+
+  QgsDemTerrainGenerator generator;
+  generator.setLayer( &layer );
+  generator.setCrs( layer.crs(), QgsCoordinateTransformContext() );
+  generator.setExtent( layer.extent() );
+  generator.setResolution( 8 );
+  generator.setSkirtHeight( 42.f );
+  QVERIFY( generator.isValid() );
+
+  std::unique_ptr<QgsTerrainGenerator> clone( generator.clone() );
+  QVERIFY( clone );
+  QCOMPARE( clone->type(), QgsTerrainGenerator::Dem );
+  QVERIFY( clone->isValid() );
+  QCOMPARE( clone->rootChunkExtent(), generator.rootChunkExtent() );
+
+  auto *demClone = dynamic_cast<QgsDemTerrainGenerator *>( clone.get() );
+  QVERIFY( demClone );
+  QCOMPARE( demClone->resolution(), 8 );
 }
 
 QGSTEST_MAIN( TestQgsDemTerrainGenerator )

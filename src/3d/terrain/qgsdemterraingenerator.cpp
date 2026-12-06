@@ -69,6 +69,7 @@ QgsTerrainGenerator *QgsDemTerrainGenerator::clone() const
   QgsDemTerrainGenerator *cloned = new QgsDemTerrainGenerator;
   cloned->setTerrain( mTerrain );
   cloned->mCrs = mCrs;
+  cloned->mTransformContext = mTransformContext;
   cloned->mLayer = mLayer;
   cloned->mResolution = mResolution;
   cloned->mSkirtHeight = mSkirtHeight;
@@ -194,17 +195,20 @@ void QgsDemTerrainGenerator::updateGenerator()
     // no need to have an mExtent larger than the actual layer's extent
     const QgsRectangle intersectExtent = mExtent.intersect( layerExtent );
 
-    mTerrainTilingScheme = QgsTilingScheme( intersectExtent, mCrs );
-    mHeightMapGenerator = std::make_unique<QgsDemHeightMapGenerator>( dem, mTerrainTilingScheme, mResolution, mTransformContext );
+    if ( !intersectExtent.isEmpty() )
+    {
+      mTerrainTilingScheme = QgsTilingScheme( intersectExtent, mCrs );
+      mHeightMapGenerator = std::make_unique<QgsDemHeightMapGenerator>( dem, mTerrainTilingScheme, mResolution, mTransformContext );
 
-    mIsValid = true;
+      mIsValid = true;
+      return;
+    }
   }
-  else
-  {
-    mTerrainTilingScheme = QgsTilingScheme();
-    mHeightMapGenerator.reset();
-    mIsValid = false;
-  }
+
+  // missing layer/CRS or an extent that does not overlap the DEM: no usable terrain
+  mTerrainTilingScheme = QgsTilingScheme();
+  mHeightMapGenerator.reset();
+  mIsValid = false;
 }
 
 QgsTerrainGenerator::Capabilities QgsDemTerrainGenerator::capabilities() const
