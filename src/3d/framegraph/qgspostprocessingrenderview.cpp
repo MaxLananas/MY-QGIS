@@ -35,7 +35,6 @@
 #include <Qt3DRender/QRenderTargetOutput>
 #include <Qt3DRender/QRenderTargetSelector>
 #include <Qt3DRender/QTexture>
-#include <Qt3DRender/QTexture2D>
 #include <Qt3DRender/qsubtreeenabler.h>
 
 QgsPostprocessingRenderView::QgsPostprocessingRenderView( const QString &viewName, QgsFrameGraph *frameGraph, QSize size, Qt3DCore::QEntity *rootSceneEntity )

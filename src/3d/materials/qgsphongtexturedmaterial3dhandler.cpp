@@ -36,7 +36,6 @@
 #include <Qt3DRender/QParameter>
 #include <Qt3DRender/QTechnique>
 #include <Qt3DRender/QTexture>
-#include <Qt3DRender/QTexture2D>
 #include <Qt3DRender/QTextureWrapMode>
 
 using namespace Qt::StringLiterals;

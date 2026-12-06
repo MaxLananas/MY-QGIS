@@ -34,7 +34,6 @@
 #include <Qt3DRender/QRenderTargetOutput>
 #include <Qt3DRender/QRenderTargetSelector>
 #include <Qt3DRender/QTexture>
-#include <Qt3DRender/QTexture2DArray>
 #include <Qt3DRender/QTextureWrapMode>
 #include <Qt3DRender/QViewport>
 #include <Qt3DRender/qsubtreeenabler.h>

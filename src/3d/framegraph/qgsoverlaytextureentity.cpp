@@ -22,7 +22,6 @@
 #include <Qt3DRender/QParameter>
 #include <Qt3DRender/QShaderProgram>
 #include <Qt3DRender/QTexture>
-#include <Qt3DRender/QTexture2D>
 
 #include "moc_qgsoverlaytextureentity.cpp"
 
