@@ -86,7 +86,7 @@ void TestQgsCrossSection::polygonIsClosedAndMeasured()
 
   const QgsPolygonXY polygon = geom.asPolygon();
   QVERIFY( !polygon.isEmpty() );
-  const QgsPolygonXY &ring = polygon.at( 0 );
+  const QgsPolylineXY &ring = polygon.at( 0 );
   // five vertices: four corners plus the explicit closing vertex
   QCOMPARE( ring.size(), 5 );
   QCOMPARE( ring.at( 0 ), ring.at( ring.size() - 1 ) );

@@ -107,8 +107,8 @@ void TestQgsCameraPose::readXmlSanitizesHostileValues()
   QDomDocument doc;
   QDomElement elem = doc.createElement( u"camera-pose"_s );
   elem.setAttribute( u"x"_s, u"nan"_s );
-  elem.setAttribute( u"y"_s, u"0" );
-  elem.setAttribute( u"z"_s, u"0" );
+  elem.setAttribute( u"y"_s, u"0"_s );
+  elem.setAttribute( u"z"_s, u"0"_s );
   elem.setAttribute( u"dist"_s, u"nan"_s );
   elem.setAttribute( u"pitch"_s, u"nan"_s );
   elem.setAttribute( u"heading"_s, u"nan"_s );
