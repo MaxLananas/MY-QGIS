@@ -24,6 +24,7 @@ set(TESTS
   testqgs3drenderersettings.cpp
   testqgsbloomsettings.cpp
   testqgscolorgradingsettings.cpp
+  testqgscategorized3drenderer.cpp
   testqgsobj3dutils.cpp
   testqgsskyboxsettings.cpp
   testqgsshadowsettings.cpp
