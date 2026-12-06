@@ -17,6 +17,7 @@
 #include "qgsskyboxsettings.h"
 #include "qgstest.h"
 
+#include <QDomDocument>
 #include <QString>
 
 using namespace Qt::StringLiterals;

@@ -15,7 +15,9 @@
 #include "qgsreadwritecontext.h"
 #include "qgstest.h"
 
+#include <QDomDocument>
 #include <QString>
+#include <QStringList>
 
 using namespace Qt::StringLiterals;
 

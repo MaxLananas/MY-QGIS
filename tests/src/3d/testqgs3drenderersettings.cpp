@@ -20,6 +20,7 @@
 #include "qgstest.h"
 #include "qgstiledscenelayer3drenderer.h"
 
+#include <QDomDocument>
 #include <QString>
 
 using namespace Qt::StringLiterals;
