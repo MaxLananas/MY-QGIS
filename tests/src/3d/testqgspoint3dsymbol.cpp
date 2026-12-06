@@ -144,6 +144,12 @@ void TestQgsPoint3DSymbol::readXmlShapePropertiesAreSanitized()
   props.appendChild( map );
   symbolElem.appendChild( props );
 
+  // stringToMatrix4x4() indexes sixteen tokens unconditionally, so always
+  // provide a complete matrix instead of relying on a missing element
+  QDomElement transform = doc.createElement( u"transform"_s );
+  transform.setAttribute( u"matrix"_s, u"1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"_s );
+  symbolElem.appendChild( transform );
+
   QgsPoint3DSymbol loaded;
   loaded.readXml( symbolElem, QgsReadWriteContext() );
   QCOMPARE( loaded.shape(), Qgis::Point3DShape::Sphere );
