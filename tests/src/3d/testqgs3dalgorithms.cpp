@@ -97,7 +97,7 @@ void TestQgs3DAlgorithms::tessellateSimplePolygon()
   QVERIFY( !geometry.isEmpty() );
   QCOMPARE( geometry.type(), Qgis::GeometryType::Polygon );
   QVERIFY( geometry.isMultipart() );
-  QVERIFY( !geometry.is3D() );
+  QVERIFY( !geometry.constGet()->is3D() );
 
   const QgsMultiPolygonXY triangles = geometry.asMultiPolygon();
   QVERIFY( triangles.size() >= 2 );
@@ -147,7 +147,7 @@ void TestQgs3DAlgorithms::tessellateZPolygon()
 
   QgsFeature input;
   input.setGeometry( QgsGeometry::fromWkt( u"Polygon Z ((0 0 5, 10 0 5, 10 10 5, 0 10 5, 0 0 5))"_s ) );
-  QVERIFY( input.geometry().is3D() );
+  QVERIFY( input.geometry().constGet()->is3D() );
 
   // 3D input always takes the poly2tri backend and must keep its Z values
   const QgsFeatureList output = algorithm.processFeature( input, context, &feedback );
@@ -156,7 +156,7 @@ void TestQgs3DAlgorithms::tessellateZPolygon()
 
   const QgsGeometry geometry = output.at( 0 ).geometry();
   QVERIFY( !geometry.isEmpty() );
-  QVERIFY( geometry.is3D() );
+  QVERIFY( geometry.constGet()->is3D() );
   QVERIFY( geometry.asMultiPolygon().size() >= 2 );
 
   const QgsRectangle bounds = geometry.boundingBox();

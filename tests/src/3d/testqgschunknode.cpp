@@ -14,6 +14,7 @@
 #include <memory>
 
 #include "qgsbox3d.h"
+#include "qgschunkedentity.h"
 #include "qgschunklist_p.h"
 #include "qgschunkloader.h"
 #include "qgschunknode.h"
