@@ -148,10 +148,10 @@ void TestQgs3DRendererSettings::pointCloudSymbolSanitization()
   QVERIFY( std::isfinite( sanitized.colorRampShaderMin() ) );
   QVERIFY( std::isfinite( sanitized.colorRampShaderMax() ) );
 
-  // category point sizes
-  QgsColorRampPointCloud3DSymbol withCategories;
+  // category point sizes (only the classification symbol carries categories)
+  QgsClassificationPointCloud3DSymbol withCategories;
   QDomElement catDocElem = doc.createElement( u"symbol"_s );
-  catDocElem.setAttribute( u"type"_s, u"color-ramp"_s );
+  catDocElem.setAttribute( u"type"_s, u"classification"_s );
   QDomElement cats = doc.createElement( u"categories"_s );
   QDomElement cat = doc.createElement( u"category"_s );
   cat.setAttribute( u"value"_s, u"1"_s );
@@ -164,7 +164,7 @@ void TestQgs3DRendererSettings::pointCloudSymbolSanitization()
 
   // mutating the live DOM node is enough for the next readXml call
   cat.setAttribute( u"pointSize"_s, u"nan"_s );
-  QgsColorRampPointCloud3DSymbol sanitizedCats;
+  QgsClassificationPointCloud3DSymbol sanitizedCats;
   sanitizedCats.readXml( catDocElem, context );
   QCOMPARE( sanitizedCats.categoriesList().size(), 1 );
   QCOMPARE( sanitizedCats.categoriesList().at( 0 ).pointSize(), 0.0 );

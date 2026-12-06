@@ -84,7 +84,7 @@ void TestQgsBloomSettings::readXmlSanitizesValues()
   const auto load = [&context]( const QString &attributes ) -> QgsBloomSettings {
     QDomDocument doc( u"3d"_s );
     QDomElement element = doc.createElement( u"bloom"_s );
-    const QStringList parts = attributes.split( u';'_s );
+    const QStringList parts = attributes.split( u';' );
     for ( const QString &part : parts )
     {
       const int split = part.indexOf( u'=' );

@@ -87,7 +87,7 @@ void TestQgsAmbientOcclusionSettings::readXmlSanitizesValues()
   const auto load = [&context]( const QString &attributes ) -> QgsAmbientOcclusionSettings {
     QDomDocument doc( u"3d"_s );
     QDomElement element = doc.createElement( u"ao"_s );
-    const QStringList parts = attributes.split( u';'_s );
+    const QStringList parts = attributes.split( u';' );
     for ( const QString &part : parts )
     {
       const int split = part.indexOf( u'=' );

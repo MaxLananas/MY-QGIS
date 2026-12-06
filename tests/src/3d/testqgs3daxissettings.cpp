@@ -80,7 +80,7 @@ void TestQgs3DAxisSettings::readXmlSanitizesValues()
   const auto load = [&context]( const QString &attributes ) -> Qgs3DAxisSettings {
     QDomDocument doc( u"3d"_s );
     QDomElement element = doc.createElement( u"axis"_s );
-    const QStringList parts = attributes.split( u';'_s );
+    const QStringList parts = attributes.split( u';' );
     for ( const QString &part : parts )
     {
       const int split = part.indexOf( u'=' );

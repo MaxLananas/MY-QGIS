@@ -83,14 +83,14 @@ void TestQgsObj3DUtils::loadsSimpleTriangle()
 {
   const QString path = writeTempFile(
     u"triangle.obj"_s,
-    u"v 0 0 0\n"
-    u"v 1 0 0\n"
-    u"v 0 1 0\n"
-    u"vt 0 0\n"
-    u"vt 1 0\n"
-    u"vt 0 1\n"
-    u"vn 0 0 1\n"
-    u"f 1/1/1 2/2/1 3/3/1\n"
+    u"v 0 0 0\n"_s
+    u"v 1 0 0\n"_s
+    u"v 0 1 0\n"_s
+    u"vt 0 0\n"_s
+    u"vt 1 0\n"_s
+    u"vt 0 1\n"_s
+    u"vn 0 0 1\n"_s
+    u"f 1/1/1 2/2/1 3/3/1\n"_s
   );
   QVERIFY( !path.isEmpty() );
 
@@ -114,11 +114,11 @@ void TestQgsObj3DUtils::quadIsTriangulated()
 {
   const QString path = writeTempFile(
     u"quad.obj"_s,
-    u"v 0 0 0\n"
-    u"v 1 0 0\n"
-    u"v 1 1 0\n"
-    u"v 0 1 0\n"
-    u"f 1 2 3 4\n"
+    u"v 0 0 0\n"_s
+    u"v 1 0 0\n"_s
+    u"v 1 1 0\n"_s
+    u"v 0 1 0\n"_s
+    u"f 1 2 3 4\n"_s
   );
   QVERIFY( !path.isEmpty() );
 
@@ -136,11 +136,11 @@ void TestQgsObj3DUtils::outOfRangeIndicesAreRejected()
   // by the OBJ parser and must not be read out of bounds
   const QString path = writeTempFile(
     u"broken.obj"_s,
-    u"v 0 0 0\n"
-    u"v 1 0 0\n"
-    u"v 0 1 0\n"
-    u"f 999 998 997\n"
-    u"f 1 2 3\n"
+    u"v 0 0 0\n"_s
+    u"v 1 0 0\n"_s
+    u"v 0 1 0\n"_s
+    u"f 999 998 997\n"_s
+    u"f 1 2 3\n"_s
   );
   QVERIFY( !path.isEmpty() );
 
@@ -157,22 +157,22 @@ void TestQgsObj3DUtils::nonFiniteMtlValuesAreSanitized()
 {
   const QString objPath = writeTempFile(
     u"textured.obj"_s,
-    u"mtllib textured.mtl\n"
-    u"v 0 0 0\n"
-    u"v 1 0 0\n"
-    u"v 0 1 0\n"
-    u"usemtl broken\n"
-    u"f 1 2 3\n"
+    u"mtllib textured.mtl\n"_s
+    u"v 0 0 0\n"_s
+    u"v 1 0 0\n"_s
+    u"v 0 1 0\n"_s
+    u"usemtl broken\n"_s
+    u"f 1 2 3\n"_s
   );
   QVERIFY( !objPath.isEmpty() );
 
   const QString mtlPath = writeTempFile(
     u"textured.mtl"_s,
-    u"newmtl broken\n"
-    u"Kd nan nan nan\n"
-    u"Ks inf 0.5 2.0\n"
-    u"Ns -5\n"
-    u"d nan\n"
+    u"newmtl broken\n"_s
+    u"Kd nan nan nan\n"_s
+    u"Ks inf 0.5 2.0\n"_s
+    u"Ns -5\n"_s
+    u"d nan\n"_s
   );
   QVERIFY( !mtlPath.isEmpty() );
 
