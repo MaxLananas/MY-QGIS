@@ -24,8 +24,10 @@
 #include "qgslayoutitem3dmap.h"
 #include "qgsproject.h"
 #include "qgsrasterlayer.h"
+#include "qgsreadwritecontext.h"
 #include "qgstest.h"
 
+#include <QDomDocument>
 #include <QObject>
 #include <QString>
 
@@ -47,6 +49,7 @@ class TestQgsLayout3DMap : public QgsTest
     void cleanup();         // will be called after every testfunction.
 
     void testBasic();
+    void temporalRangeXmlRoundTrip();
 
   private:
     std::unique_ptr<QgsProject> mProject;
@@ -120,6 +123,41 @@ void TestQgsLayout3DMap::testBasic()
 
   QVERIFY( map->isTemporal() );
   QCOMPARE( map->temporalRange(), QgsDateTimeRange( begin, end ) );
+}
+
+void TestQgsLayout3DMap::temporalRangeXmlRoundTrip()
+{
+  QgsLayout l( mProject.get() );
+  l.initializeDefaults();
+
+  const QDateTime begin( QDate( 2021, 06, 01 ), QTime( 8, 30, 0 ), Qt::UTC );
+  const QDateTime end = begin.addSecs( 7200 );
+  const QgsDateTimeRange range( begin, end );
+
+  QgsLayoutItem3DMap *source = new QgsLayoutItem3DMap( &l );
+  l.addLayoutItem( source );
+  source->setTemporalRange( range );
+
+  QDomDocument doc;
+  const QgsReadWriteContext context;
+  QDomElement saved = doc.createElement( u"layout-item"_s );
+  doc.appendChild( saved );
+  QVERIFY( source->writePropertiesToElement( saved, doc, context ) );
+
+  // the end date must be written to its own attribute
+  const QDomElement temporal = saved.firstChildElement( u"temporal-settings"_s );
+  QVERIFY( !temporal.isNull() );
+  QCOMPARE( temporal.attribute( u"temporalRangeEnd"_s ), end.toString( Qt::ISODate ) );
+
+  QgsLayoutItem3DMap *restored = new QgsLayoutItem3DMap( &l );
+  l.addLayoutItem( restored );
+  QVERIFY( restored->readPropertiesFromElement( saved, doc, context ) );
+
+  QVERIFY( restored->isTemporal() );
+  // regression: the end date used to be read back from the begin attribute,
+  // collapsing the range to zero length
+  QCOMPARE( restored->temporalRange().begin().toUTC(), begin );
+  QCOMPARE( restored->temporalRange().end().toUTC(), end );
 }
 
 
