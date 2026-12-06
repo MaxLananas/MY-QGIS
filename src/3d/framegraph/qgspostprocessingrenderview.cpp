@@ -22,8 +22,11 @@
 #include "qgsshadowrenderview.h"
 
 #include <QNode>
+#include <Qt3DCore/QEntity>
+#include <Qt3DRender/QAbstractTexture>
 #include <Qt3DRender/QCameraSelector>
 #include <Qt3DRender/QClearBuffers>
+#include <Qt3DRender/QFrameGraphNode>
 #include <Qt3DRender/QLayer>
 #include <Qt3DRender/QLayerFilter>
 #include <Qt3DRender/QNoDraw>
@@ -32,6 +35,7 @@
 #include <Qt3DRender/QRenderTargetOutput>
 #include <Qt3DRender/QRenderTargetSelector>
 #include <Qt3DRender/QTexture>
+#include <Qt3DRender/QTexture2D>
 #include <Qt3DRender/qsubtreeenabler.h>
 
 QgsPostprocessingRenderView::QgsPostprocessingRenderView( const QString &viewName, QgsFrameGraph *frameGraph, QSize size, Qt3DCore::QEntity *rootSceneEntity )

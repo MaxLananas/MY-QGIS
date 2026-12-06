@@ -32,6 +32,7 @@
 #include <Qt3DRender/QFrameGraphNode>
 #include <Qt3DRender/QGeometryRenderer>
 #include <Qt3DRender/QGraphicsApiFilter>
+#include <Qt3DRender/QLayer>
 #include <Qt3DRender/QLayerFilter>
 #include <Qt3DRender/QMaterial>
 #include <Qt3DRender/QNoDepthMask>
@@ -39,6 +40,8 @@
 #include <Qt3DRender/QParameter>
 #include <Qt3DRender/QPointSize>
 #include <Qt3DRender/QPolygonOffset>
+#include <Qt3DRender/QRenderPass>
+#include <Qt3DRender/QRenderState>
 #include <Qt3DRender/QRenderStateSet>
 #include <Qt3DRender/QRenderTargetOutput>
 #include <Qt3DRender/QRenderTargetSelector>

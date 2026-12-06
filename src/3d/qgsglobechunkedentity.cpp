@@ -43,8 +43,11 @@
 #include <Qt3DCore/QBuffer>
 #include <Qt3DCore/QEntity>
 #include <Qt3DCore/QGeometry>
+#include <Qt3DRender/QAbstractTexture>
+#include <Qt3DRender/QAbstractTextureImage>
 #include <Qt3DRender/QGeometryRenderer>
 #include <Qt3DRender/QTexture>
+#include <Qt3DRender/QTexture2D>
 #include <Qt3DRender/QTextureImage>
 
 #include "moc_qgsglobechunkedentity.cpp"

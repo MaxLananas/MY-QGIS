@@ -29,12 +29,15 @@
 #include <QMap>
 #include <QString>
 #include <Qt3DCore/QEntity>
+#include <Qt3DRender/QAbstractTexture>
 #include <Qt3DRender/QEffect>
 #include <Qt3DRender/QGraphicsApiFilter>
 #include <Qt3DRender/QPaintedTextureImage>
 #include <Qt3DRender/QParameter>
 #include <Qt3DRender/QTechnique>
 #include <Qt3DRender/QTexture>
+#include <Qt3DRender/QTexture2D>
+#include <Qt3DRender/QTextureWrapMode>
 
 using namespace Qt::StringLiterals;
 

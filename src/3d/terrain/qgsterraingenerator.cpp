@@ -30,6 +30,12 @@
 
 #include <QString>
 #include <QTechnique>
+#include <Qt3DCore/QEntity>
+#include <Qt3DRender/QAbstractTexture>
+#include <Qt3DRender/QCullFace>
+#include <Qt3DRender/QRenderPass>
+#include <Qt3DRender/QTechnique>
+#include <Qt3DRender/QTexture2D>
 
 #include "moc_qgsterraingenerator.cpp"
 
