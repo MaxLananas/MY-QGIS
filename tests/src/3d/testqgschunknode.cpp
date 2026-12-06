@@ -109,7 +109,7 @@ void TestQgsChunkNode::residencyAndStateTransitions()
   QCOMPARE( child->state(), QgsChunkNode::QueuedForLoad );
   QCOMPARE( child->loaderQueueEntry(), loadEntry );
 
-  QgsChunkQueueJob job { child, QgsChunkQueueJob::Type::Load };
+  QgsChunkQueueJob job { child, QgsChunkQueueJob::Type::Load, {} };
   child->setLoading( job );
   QCOMPARE( child->state(), QgsChunkNode::Loading );
   QCOMPARE( child->loaderQueueEntry(), nullptr );
