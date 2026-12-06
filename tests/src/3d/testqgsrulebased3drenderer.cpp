@@ -90,6 +90,8 @@ void TestQgsRuleBased3DRenderer::missingHandlersAreSkipped()
   Qgs3DRenderContext copied( context );
   Qgs3DRenderContext assigned;
   assigned = context;
+  QVERIFY( &copied != &context );
+  QVERIFY( &assigned != &context );
 }
 
 QGSTEST_MAIN( TestQgsRuleBased3DRenderer )

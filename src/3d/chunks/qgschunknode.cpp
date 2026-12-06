@@ -75,7 +75,9 @@ int QgsChunkNode::level() const
 QList<QgsChunkNode *> QgsChunkNode::descendants() const
 {
   QList<QgsChunkNode *> lst;
-  lst << this;
+  // the traversal itself is const, but callers of this API work with mutable
+  // node pointers, so hand out a non-const view of this node
+  lst << const_cast<QgsChunkNode *>( this );
 
   for ( int i = 0; i < childCount(); ++i )
   {

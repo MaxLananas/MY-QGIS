@@ -252,7 +252,7 @@ std::vector<QgsMeshNodeData> QgsObj3DUtils::buildObjGeometries( const QString &f
       phong->setDiffuse( QColor::fromRgbF( saneChannel( m.diffuse[0] ), saneChannel( m.diffuse[1] ), saneChannel( m.diffuse[2] ) ) );
       phong->setSpecular( QColor::fromRgbF( saneChannel( m.specular[0] ), saneChannel( m.specular[1] ), saneChannel( m.specular[2] ) ) );
       phong->setShininess( std::isfinite( m.shininess ) && m.shininess >= 0 ? static_cast<float>( m.shininess ) : 0.0f );
-      phong->setOpacity( std::isfinite( m.dissolve ) ? static_cast<float>( std::clamp( m.dissolve, 0.0, 1.0 ) ) : 1.0f );
+      phong->setOpacity( std::isfinite( m.dissolve ) ? std::clamp( m.dissolve, 0.0f, 1.0f ) : 1.0f );
       mat = phong;
     }
 
