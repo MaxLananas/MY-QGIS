@@ -68,8 +68,8 @@ void TestQgsShadowSettings::xmlRoundTrip()
 
   QgsShadowSettings loaded;
   loaded.readXml( element, QgsReadWriteContext() );
-  // the read path converts through float, so compare fuzzily
-  QVERIFY( qFuzzyCompare( loaded.shadowBias(), 0.0025 ) );
+  // the read path converts through float: compare at float precision
+  QCOMPARE( static_cast<float>( loaded.shadowBias() ), 0.0025f );
 }
 
 void TestQgsShadowSettings::readXmlSanitizesBias()
@@ -90,7 +90,7 @@ void TestQgsShadowSettings::readXmlSanitizesBias()
   QVERIFY( std::isfinite( load( u"inf"_s ).shadowBias() ) );
 
   // valid values are preserved, including zero
-  QVERIFY( qFuzzyCompare( load( u"0.0025"_s ).shadowBias(), 0.0025 ) );
+  QCOMPARE( static_cast<float>( load( u"0.0025"_s ).shadowBias() ), 0.0025f );
   QCOMPARE( load( u"0"_s ).shadowBias(), 0.0 );
 }
 
