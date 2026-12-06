@@ -32,6 +32,7 @@ set(TESTS
   testqgs3daxissettings.cpp
   testqgs3dterrainsettings.cpp
   testqgsdemterraingenerator.cpp
+  testqgsvectorlayer3dtilingsettings.cpp
   testqgscamerapose.cpp
   testqgscrosssection.cpp
   testqgsmesh3dsymbol.cpp

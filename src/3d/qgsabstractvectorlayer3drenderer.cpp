@@ -39,7 +39,12 @@ void QgsVectorLayer3DTilingSettings::readXml( const QDomElement &elem )
   {
     mZoomLevelsCount = elemTiling.attribute( u"zoom-levels-count"_s ).toInt();
     mShowBoundingBoxes = elemTiling.attribute( u"show-bounding-boxes"_s ).toInt();
-    mMaxChunkFeatures = elemTiling.attribute( u"max-chunk-features"_s, QString::number( mMaxChunkFeatures ) ).toInt();
+    bool ok = false;
+    const int maxChunkFeatures = elemTiling.attribute( u"max-chunk-features"_s, QString::number( mMaxChunkFeatures ) ).toInt( &ok );
+    // a non-numeric or non-positive limit would fetch no features per tile and
+    // silently empty the layer; keep the configured default instead
+    if ( ok && maxChunkFeatures > 0 )
+      mMaxChunkFeatures = maxChunkFeatures;
   }
 }
 
