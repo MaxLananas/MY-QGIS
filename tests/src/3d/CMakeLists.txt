@@ -31,6 +31,7 @@ set(TESTS
   testqgsambientocclusionsettings.cpp
   testqgs3daxissettings.cpp
   testqgs3dterrainsettings.cpp
+  testqgsdemterraingenerator.cpp
   testqgscamerapose.cpp
   testqgscrosssection.cpp
   testqgsmesh3dsymbol.cpp
