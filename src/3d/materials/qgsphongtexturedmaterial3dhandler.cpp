@@ -191,7 +191,7 @@ bool QgsPhongTexturedMaterial3DHandler::updatePreviewScene( Qt3DCore::QEntity *s
   const QgsPhongTexturedMaterialSettings *phongSettings = qgis::down_cast< const QgsPhongTexturedMaterialSettings * >( settings );
 
   QgsMaterial *material = sceneRoot->findChild<QgsMaterial *>();
-  if ( material->objectName() != "phongTexturedMaterial"_L1 )
+  if ( !material || material->objectName() != "phongTexturedMaterial"_L1 )
     return false;
 
   Qt3DRender::QEffect *effect = material->effect();
