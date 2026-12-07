@@ -611,11 +611,11 @@ void QgsAnnotationLayerChunkLoader::loadChunkInWorker(
         }
         if ( imageSize.width() >= imageSize.height() && imageSize.width() > textureSize )
         {
-          imageSize = QSize( textureSize, static_cast< int >( std::round( imageSize.height() * textureSize / imageSize.width() ) ) );
+          imageSize = QSize( textureSize, std::max( 1, static_cast< int >( std::round( imageSize.height() * textureSize / imageSize.width() ) ) ) );
         }
         else if ( imageSize.height() > textureSize )
         {
-          imageSize = QSize( static_cast< int >( std::round( imageSize.width() * textureSize / imageSize.height() ) ), textureSize );
+          imageSize = QSize( std::max( 1, static_cast< int >( std::round( imageSize.width() * textureSize / imageSize.height() ) ) ), textureSize );
         }
         image = QgsApplication::imageCache()->pathAsImage( it.key().path, imageSize, false, 1.0, fitsInCache, true );
         break;
@@ -630,11 +630,11 @@ void QgsAnnotationLayerChunkLoader::loadChunkInWorker(
           QSize imageSize = picRect.size().toSize();
           if ( imageSize.width() >= imageSize.height() )
           {
-            imageSize = QSize( textureSize, static_cast< int >( std::round( picRect.height() * static_cast< double >( textureSize ) / picRect.width() ) ) );
+            imageSize = QSize( textureSize, std::max( 1, static_cast< int >( std::round( picRect.height() * static_cast< double >( textureSize ) / picRect.width() ) ) ) );
           }
           else
           {
-            imageSize = QSize( static_cast< int >( std::round( picRect.width() * static_cast< double >( textureSize ) / picRect.height() ) ), textureSize );
+            imageSize = QSize( std::max( 1, static_cast< int >( std::round( picRect.width() * static_cast< double >( textureSize ) / picRect.height() ) ) ), textureSize );
           }
 
           image = QImage( imageSize, QImage::Format_ARGB32_Premultiplied );
