@@ -276,6 +276,22 @@ class TestQgsFontTextureAtlasGenerator(QgisTestCase):
         self.assertEqual(atlas.textureRectForGrapheme("ស្ត្រីល្", 0), atlas.rect("ស្ត្រី"))
         self.assertEqual(atlas.textureRectForGrapheme("ស្ត្រីល្", 1), atlas.rect("ល្"))
 
+    def test_out_of_range_grapheme_index(self):
+        text_format = QgsTextFormat.fromQFont(getTestFont("Bold"))
+        text_format.setColor(QColor(255, 0, 0))
+        text_format.setSize(20)
+
+        atlas = QgsFontTextureAtlasGenerator.create(text_format, ["YH"])
+        self.assertTrue(atlas.isValid())
+
+        # out-of-range indices must not crash and must fall back to empty results
+        self.assertEqual(atlas.pixelOffsetForGrapheme("YH", 99), QPoint(0, 0))
+        self.assertEqual(atlas.pixelOffsetForGrapheme("missing", 0), QPoint(0, 0))
+        with self.assertRaises(KeyError):
+            atlas.textureRectForGrapheme("YH", 99)
+        with self.assertRaises(KeyError):
+            atlas.textureRectForGrapheme("missing", 0)
+
 
 if __name__ == "__main__":
     unittest.main()
