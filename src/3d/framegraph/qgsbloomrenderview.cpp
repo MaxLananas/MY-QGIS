@@ -43,7 +43,8 @@ QgsBloomRenderView::QgsBloomRenderView( const QString &viewName, Qt3DRender::QTe
 {
   mFilterRadiusParameter = new Qt3DRender::QParameter( u"filterRadius"_s, 0.005f, rootEntity );
 
-  const float aspectRatio = static_cast<float>( size.width() ) / static_cast<float>( size.height() );
+  // empty initial size would make the aspect ratio infinite
+  const float aspectRatio = size.height() > 0 ? static_cast<float>( size.width() ) / static_cast<float>( size.height() ) : 1.0f;
   mAspectRatioParameter = new Qt3DRender::QParameter( u"aspectRatio"_s, aspectRatio, rootEntity );
 
   // bloom is disabled by default

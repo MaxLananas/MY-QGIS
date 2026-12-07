@@ -489,6 +489,9 @@ void QgsCameraController::updateOrthographicProjectionPlane()
   if ( mScene->mapSettings()->projectionType() == Qgis::Map3DProjectionType::Orthographic )
   {
     const QSize viewportRect = mScene->engine()->size();
+    // an empty viewport (window not yet exposed) would divide by zero below
+    if ( viewportRect.isEmpty() )
+      return;
     const float viewWidthFromCenter = distance();
     const float viewHeightFromCenter = distance() * static_cast<float>( viewportRect.height() ) / static_cast<float>( viewportRect.width() );
     mCamera->lens()->setOrthographicProjection( -viewWidthFromCenter, viewWidthFromCenter, -viewHeightFromCenter, viewHeightFromCenter, mCamera->nearPlane(), mCamera->farPlane() );
@@ -601,6 +604,9 @@ void QgsCameraController::onPositionChangedTerrainNavigation( Qt3DInput::QMouseE
     setMouseParameters( MouseOperation::RotationCenter, mMousePos );
 
     float scale = static_cast<float>( std::max( mScene->engine()->size().width(), mScene->engine()->size().height() ) );
+    // an empty engine size would turn the pitch/yaw diffs below into NaN
+    if ( scale <= 0.0f )
+      return;
     float pitchDiff = -180.0f * static_cast<float>( mouse->y() - mClickPoint.y() ) / scale;
     float yawDiff = -180.0f * static_cast<float>( mouse->x() - mClickPoint.x() ) / scale;
 
@@ -792,6 +798,9 @@ void QgsCameraController::onPositionChangedGlobeTerrainNavigation( Qt3DInput::QM
     setMouseParameters( MouseOperation::RotationCenter, mMousePos );
 
     const float scale = static_cast<float>( std::max( mScene->engine()->size().width(), mScene->engine()->size().height() ) );
+    // an empty engine size would turn the pitch/yaw diffs below into NaN
+    if ( scale <= 0.0f )
+      return;
     float pitchDiff = -180.0f * static_cast<float>( mouse->y() - mClickPoint.y() ) / scale;
     const float yawDiff = -180.0f * static_cast<float>( mouse->x() - mClickPoint.x() ) / scale;
 

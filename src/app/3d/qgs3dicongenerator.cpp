@@ -40,6 +40,7 @@
 #include <Qt3DCore/QEntity>
 #include <Qt3DLogic/QFrameAction>
 #include <Qt3DRender/QCamera>
+#include <Qt3DRender/QLayer>
 #include <Qt3DRender/QRenderSettings>
 
 #include "moc_qgs3dicongenerator.cpp"

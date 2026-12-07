@@ -70,6 +70,7 @@
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QString>
+#include <Qt3DRender/QCamera>
 #include <Qt3DRender/QGeometryRenderer>
 
 using namespace Qt::StringLiterals;

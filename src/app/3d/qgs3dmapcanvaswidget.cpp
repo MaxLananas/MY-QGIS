@@ -75,6 +75,7 @@
 #include <QSurfaceFormat>
 #include <QToolBar>
 #include <QWidget>
+#include <Qt3DRender/QCamera>
 
 #include "moc_qgs3dmapcanvaswidget.cpp"
 

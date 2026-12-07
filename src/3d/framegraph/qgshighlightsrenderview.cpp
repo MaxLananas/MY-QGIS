@@ -15,6 +15,7 @@
 
 #include "qgshighlightsrenderview.h"
 
+#include <Qt3DRender/QAbstractTexture>
 #include <Qt3DRender/QBlendEquation>
 #include <Qt3DRender/QBlendEquationArguments>
 #include <Qt3DRender/QCamera>
@@ -27,6 +28,7 @@
 #include <Qt3DRender/QNoDepthMask>
 #include <Qt3DRender/QRenderStateSet>
 #include <Qt3DRender/QRenderTarget>
+#include <Qt3DRender/QRenderTargetOutput>
 #include <Qt3DRender/QRenderTargetSelector>
 #include <Qt3DRender/QStencilMask>
 #include <Qt3DRender/QStencilOperation>

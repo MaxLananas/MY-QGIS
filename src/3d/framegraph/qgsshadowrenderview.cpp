@@ -15,7 +15,10 @@
 
 #include "qgsshadowrenderview.h"
 
+#include <Qt3DCore/QEntity>
+#include <Qt3DRender/QAbstractTexture>
 #include <Qt3DRender/QCamera>
+#include <Qt3DRender/QCameraLens>
 #include <Qt3DRender/QCameraSelector>
 #include <Qt3DRender/QClearBuffers>
 #include <Qt3DRender/QCullFace>
@@ -28,8 +31,10 @@
 #include <Qt3DRender/QRenderStateSet>
 #include <Qt3DRender/QRenderSurfaceSelector>
 #include <Qt3DRender/QRenderTarget>
+#include <Qt3DRender/QRenderTargetOutput>
 #include <Qt3DRender/QRenderTargetSelector>
 #include <Qt3DRender/QTexture>
+#include <Qt3DRender/QTextureWrapMode>
 #include <Qt3DRender/QViewport>
 #include <Qt3DRender/qsubtreeenabler.h>
 

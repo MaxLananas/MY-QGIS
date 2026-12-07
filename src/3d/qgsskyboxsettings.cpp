@@ -15,6 +15,8 @@
 
 #include "qgsskyboxsettings.h"
 
+#include <cmath>
+
 #include "qgsabstract3dmapbackgroundsettings.h"
 #include "qgsreadwritecontext.h"
 #include "qgssymbollayerutils.h"
@@ -73,7 +75,11 @@ void QgsSkyboxSettings::readXml( const QDomElement &element, const QgsReadWriteC
   mCubeMapping = qgsEnumKeyToValue( element.attribute( u"mapping"_s ), Qgis::SkyboxCubeMapping::NativeZUp );
 
   mEnableEnvironmentalLighting = element.attribute( u"environmental-lighting"_s, u"1"_s ).toInt();
+  // a non-finite or negative strength would poison the environment light
+  // uniform; keep the documented default instead
   mEnvironmentalLightStrength = element.attribute( u"environment-light-strength"_s, u"1"_s ).toDouble();
+  if ( !std::isfinite( mEnvironmentalLightStrength ) || mEnvironmentalLightStrength < 0 )
+    mEnvironmentalLightStrength = 1.0;
 }
 
 void QgsSkyboxSettings::writeXml( QDomElement &element, const QgsReadWriteContext &context ) const

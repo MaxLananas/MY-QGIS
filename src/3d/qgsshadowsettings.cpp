@@ -15,6 +15,8 @@
 
 #include "qgsshadowsettings.h"
 
+#include <cmath>
+
 #include "qgsreadwritecontext.h"
 #include "qgssymbollayerutils.h"
 
@@ -52,7 +54,9 @@ void QgsShadowSettings::readXml( const QDomElement &element, const QgsReadWriteC
   mRenderShadows = element.attribute( u"shadow-rendering-enabled"_s, u"0"_s ).toInt();
   mLightSourceId = element.attribute( u"light-source"_s );
   mMaximumShadowRenderingDistance = element.attribute( u"max-shadow-rendering-distance"_s, u"1500"_s ).toInt();
-  mShadowBias = element.attribute( u"shadow-bias"_s, u"0.00001"_s ).toFloat();
+  const float shadowBias = element.attribute( u"shadow-bias"_s, u"0.00001"_s ).toFloat();
+  // a non-finite bias would break the shadow depth comparison for every fragment
+  mShadowBias = std::isfinite( shadowBias ) ? shadowBias : 0.00001;
 }
 
 void QgsShadowSettings::writeXml( QDomElement &element, const QgsReadWriteContext &context ) const

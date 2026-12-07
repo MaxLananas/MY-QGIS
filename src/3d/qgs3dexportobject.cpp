@@ -15,6 +15,8 @@
 
 #include "qgs3dexportobject.h"
 
+#include <algorithm>
+
 #include "qgs3d.h"
 #include "qgsabstractmaterialsettings.h"
 #include "qgslogger.h"
@@ -25,15 +27,16 @@
 #include <QMatrix4x4>
 #include <QString>
 #include <QVector3D>
-#include <Qt3DCore/QAttribute>
-#include <Qt3DCore/QBuffer>
 
 using namespace Qt::StringLiterals;
 
 void Qgs3DExportObject::setupPositionCoordinates( const QVector<float> &positionsBuffer, const QMatrix4x4 &transform )
 {
   mVertexPosition.clear();
-  for ( int i = 0; i < positionsBuffer.size(); i += 3 )
+  // Ignore an incomplete trailing vertex instead of reading beyond the buffer.
+  const qsizetype coordinateCount = positionsBuffer.size() - positionsBuffer.size() % 3;
+  mVertexPosition.reserve( coordinateCount );
+  for ( qsizetype i = 0; i < coordinateCount; i += 3 )
   {
     const QVector3D position( positionsBuffer[i], positionsBuffer[i + 1], positionsBuffer[i + 2] );
     const QVector3D positionFinal = transform.map( position );
@@ -48,9 +51,12 @@ void Qgs3DExportObject::setupTriangle( const QVector<float> &positionsBuffer, co
 
   // setup faces
   mIndexes.clear();
-  for ( int i = 0; i < facesIndexes.size(); i += 3 )
+  mIndexes.reserve( facesIndexes.size() );
+  const auto vertexCount = static_cast<quint64>( mVertexPosition.size() / 3 );
+  for ( qsizetype i = 0; i + 2 < facesIndexes.size(); i += 3 )
   {
-    if ( i + 2 >= facesIndexes.size() )
+    // Reject invalid references before bounds calculation or OBJ/STL export.
+    if ( facesIndexes[i] >= vertexCount || facesIndexes[i + 1] >= vertexCount || facesIndexes[i + 2] >= vertexCount )
       continue;
     // skip invalid triangles
     if ( facesIndexes[i] == facesIndexes[i + 1] || facesIndexes[i + 1] == facesIndexes[i + 2] || facesIndexes[i] == facesIndexes[i + 2] )
@@ -67,14 +73,17 @@ void Qgs3DExportObject::setupLine( const QVector<float> &positionsBuffer )
 
   // setup indexes
   mIndexes.clear();
-  for ( int i = 0; i < mVertexPosition.size(); i += 3 )
-    mIndexes << i / 3;
+  mIndexes.reserve( mVertexPosition.size() / 3 );
+  for ( qsizetype i = 0; i < mVertexPosition.size(); i += 3 )
+    mIndexes << static_cast<uint>( i / 3 );
 }
 
 void Qgs3DExportObject::setupPoint( const QVector<float> &positionsBuffer )
 {
+  // Points need the same sequential vertex references as lines. Without these,
+  // OBJ export writes neither the vertex coordinates nor usable point indices.
+  setupLine( positionsBuffer );
   mType = Qgs3DExportObject::Points;
-  setupPositionCoordinates( positionsBuffer );
 }
 
 void Qgs3DExportObject::setupNormalCoordinates( const QVector<float> &normalsBuffer, const QMatrix4x4 &transform )
@@ -90,7 +99,9 @@ void Qgs3DExportObject::setupNormalCoordinates( const QVector<float> &normalsBuf
                        0, 0, 0, 1 );
   // clang-format on
 
-  for ( int i = 0; i < normalsBuffer.size(); i += 3 )
+  const qsizetype coordinateCount = normalsBuffer.size() - normalsBuffer.size() % 3;
+  mNormals.reserve( coordinateCount );
+  for ( qsizetype i = 0; i < coordinateCount; i += 3 )
   {
     const QVector3D normalVector( normalsBuffer[i], normalsBuffer[i + 1], normalsBuffer[i + 2] );
     QVector3D v = normal4x4.mapVector( normalVector );
@@ -107,8 +118,7 @@ void Qgs3DExportObject::setupNormalCoordinates( const QVector<float> &normalsBuf
 
 void Qgs3DExportObject::setupTextureCoordinates( const QVector<float> &texturesBuffer )
 {
-  mTexturesUV.clear();
-  mTexturesUV << texturesBuffer;
+  mTexturesUV = texturesBuffer;
 }
 
 void Qgs3DExportObject::setupMaterial( QgsAbstractMaterialSettings *material )
@@ -133,7 +143,7 @@ void Qgs3DExportObject::objectBounds( float &minX, float &minY, float &minZ, flo
     return;
   for ( const unsigned int vertice : std::as_const( mIndexes ) )
   {
-    const int heightIndex = static_cast<int>( vertice ) * 3 + 1;
+    const qsizetype heightIndex = static_cast<qsizetype>( vertice ) * 3 + 1;
     minX = std::min( minX, mVertexPosition[heightIndex - 1] );
     maxX = std::max( maxX, mVertexPosition[heightIndex - 1] );
     minY = std::min( minY, mVertexPosition[heightIndex] );
@@ -182,7 +192,7 @@ void Qgs3DExportObject::saveToObj( QTextStream &out, float scale, const QVector3
   // then the vertex list in the obj is not the whole from mVertexPosition!
   for ( const unsigned int vertice : std::as_const( mIndexes ) )
   {
-    const int i = static_cast<int>( vertice * 3 );
+    const qsizetype i = static_cast<qsizetype>( vertice ) * 3;
     // for now just ignore wrong vertex positions
     out << "v ";
     out << ( mVertexPosition[i] - center.x() ) / scale << " ";
@@ -192,7 +202,7 @@ void Qgs3DExportObject::saveToObj( QTextStream &out, float scale, const QVector3
     {
       out << "vn " << mNormals[i] << " " << mNormals[i + 1] << " " << mNormals[i + 2] << "\n";
     }
-    const int u_index = i / 3 * 2;
+    const qsizetype u_index = i / 3 * 2;
     if ( u_index + 1 < mTexturesUV.size() )
     {
       // TODO: flip texture in a more appropriate way (for repeated textures)
@@ -208,12 +218,12 @@ void Qgs3DExportObject::saveToObj( QTextStream &out, float scale, const QVector3
   {
     QgsDebugError( "Vertex normals count and vertex positions count are different" );
   }
-  const unsigned int verticesCount = mIndexes.size();
+  const qsizetype verticesCount = mIndexes.size();
 
   // we use negative indexes as this is the way to use relative values to reference vertex positions
   // Positive values are absolute vertex position from the beginning of the file.
-  auto getVertexIndex = [&]( unsigned int i ) -> QString {
-    const int negativeIndex = static_cast<int>( i - verticesCount );
+  auto getVertexIndex = [&]( qsizetype i ) -> QString {
+    const qsizetype negativeIndex = i - verticesCount;
     if ( hasNormals && !hasTextures )
       return u"%1//%2"_s.arg( negativeIndex ).arg( negativeIndex );
     if ( !hasNormals && hasTextures )
@@ -228,7 +238,7 @@ void Qgs3DExportObject::saveToObj( QTextStream &out, float scale, const QVector3
     // Construct triangular faces
     // As we have "compressed" the vertex/normal section above by using only the vertices referenced by the faces
     // we do not need to the 'mIndexes[i]' value but only the 'i' value.
-    for ( int i = 0; i < mIndexes.size(); i += 3 )
+    for ( qsizetype i = 0; i < mIndexes.size(); i += 3 )
     {
       out << "f " << getVertexIndex( i );
       out << " " << getVertexIndex( i + 1 );
@@ -238,7 +248,7 @@ void Qgs3DExportObject::saveToObj( QTextStream &out, float scale, const QVector3
   }
   else if ( mType == LineStrip )
   {
-    for ( int i = 0; i + 1 < mIndexes.size(); i += 2 )
+    for ( qsizetype i = 0; i + 1 < mIndexes.size(); i += 2 )
       out << "l " << getVertexIndex( i ) << " " << getVertexIndex( i + 1 ) << "\n";
   }
   else if ( mType == Points )
@@ -263,12 +273,12 @@ void Qgs3DExportObject::saveToStl( QTextStream &out, float scale, const QVector3
 
   out << qSetRealNumberPrecision( precision );
 
-  for ( int i = 0; i < mIndexes.size(); i += 3 )
+  for ( qsizetype i = 0; i < mIndexes.size(); i += 3 )
   {
     // Vertices of the triangle
-    unsigned int i0 = mIndexes[i] * 3;
-    unsigned int i1 = mIndexes[i + 1] * 3;
-    unsigned int i2 = mIndexes[i + 2] * 3;
+    const qsizetype i0 = static_cast<qsizetype>( mIndexes[i] ) * 3;
+    const qsizetype i1 = static_cast<qsizetype>( mIndexes[i + 1] ) * 3;
+    const qsizetype i2 = static_cast<qsizetype>( mIndexes[i + 2] ) * 3;
 
     QVector3D v0( ( mVertexPosition[i0] - center.x() ) / scale, ( mVertexPosition[i0 + 1] - center.y() ) / scale, ( mVertexPosition[i0 + 2] - center.z() ) / scale );
     QVector3D v1( ( mVertexPosition[i1] - center.x() ) / scale, ( mVertexPosition[i1 + 1] - center.y() ) / scale, ( mVertexPosition[i1 + 2] - center.z() ) / scale );

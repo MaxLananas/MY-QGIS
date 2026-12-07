@@ -15,6 +15,8 @@
 
 #include "qgsannotationlayer3drenderer.h"
 
+#include <cmath>
+
 #include "qgis.h"
 #include "qgsannotationlayer.h"
 #include "qgsannotationlayerchunkloader_p.h"
@@ -176,7 +178,9 @@ void QgsAnnotationLayer3DRenderer::readXml( const QDomElement &elem, const QgsRe
 {
   mLayerRef = QgsMapLayerRef( elem.attribute( u"layer"_s ) );
   mAltClamping = qgsEnumKeyToValue( elem.attribute( u"clamping"_s ), Qgis::AltitudeClamping::Relative );
-  mZOffset = elem.attribute( u"offset"_s, QString::number( DEFAULT_Z_OFFSET ) ).toDouble();
+  const double zOffset = elem.attribute( u"offset"_s, QString::number( DEFAULT_Z_OFFSET ) ).toDouble();
+  // a non-finite offset would lift annotations out of any reachable scene
+  mZOffset = std::isfinite( zOffset ) ? zOffset : DEFAULT_Z_OFFSET;
   mShowCalloutLines = elem.attribute( u"callouts"_s, u"0"_s ).toInt();
   if ( !elem.firstChildElement( u"text-style"_s ).isNull() )
   {

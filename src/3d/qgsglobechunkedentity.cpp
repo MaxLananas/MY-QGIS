@@ -43,6 +43,8 @@
 #include <Qt3DCore/QBuffer>
 #include <Qt3DCore/QEntity>
 #include <Qt3DCore/QGeometry>
+#include <Qt3DRender/QAbstractTexture>
+#include <Qt3DRender/QAbstractTextureImage>
 #include <Qt3DRender/QGeometryRenderer>
 #include <Qt3DRender/QTexture>
 #include <Qt3DRender/QTextureImage>
@@ -319,7 +321,7 @@ QFuture<QVector<QgsChunkNode *>> QgsGlobeChunkLoader::createChildren( QgsChunkNo
     QgsChunkNode *east = new QgsChunkNode( eastId, QgsBox3D( -mRadius.x(), 0, -mRadius.z(), mRadius.x(), mRadius.y(), mRadius.z() ), error, node );
     children << west << east;
   }
-  else if ( node->error() > mMapSettings->terrainSettings()->maximumGroundError() )
+  else if ( node->error() > mMapSettings->terrainSettings()->maximumGroundError() && node->tileId().d < QgsGlobeUtils::MAX_LEVEL )
   {
     QgsChunkNodeId nid = node->tileId();
 

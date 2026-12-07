@@ -15,6 +15,8 @@
 
 #include "qgschunknode.h"
 
+#include <limits>
+
 #include "qgschunkedentity.h"
 #include "qgschunklist_p.h"
 
@@ -39,16 +41,13 @@ QgsChunkNode::~QgsChunkNode()
   qDeleteAll( mChildren );
 }
 
-bool QgsChunkNode::allChildChunksResident( QTime currentTime ) const
+bool QgsChunkNode::allChildChunksResident() const
 {
   Q_ASSERT( mChildrenPopulated );
   for ( int i = 0; i < childCount(); ++i )
   {
     if ( mChildren[i]->mHasData && !mChildren[i]->mEntity )
-      return false;         // no there yet
-    Q_UNUSED( currentTime ) // seems we do not need this extra time (it just brings extra problems)
-    //if (children[i]->entityCreatedTime.msecsTo(currentTime) < 100)
-    //  return false;  // allow some time for upload of stuff within Qt3D (TODO: better way to check it is ready?)
+      return false; // no there yet
   }
   return true;
 }
@@ -73,10 +72,12 @@ int QgsChunkNode::level() const
   return lvl;
 }
 
-QList<QgsChunkNode *> QgsChunkNode::descendants()
+QList<QgsChunkNode *> QgsChunkNode::descendants() const
 {
   QList<QgsChunkNode *> lst;
-  lst << this;
+  // the traversal itself is const, but callers of this API work with mutable
+  // node pointers, so hand out a non-const view of this node
+  lst << const_cast<QgsChunkNode *>( this );
 
   for ( int i = 0; i < childCount(); ++i )
   {
@@ -139,7 +140,6 @@ void QgsChunkNode::setLoaded( Qt3DCore::QEntity *newEntity )
   Q_ASSERT( !mReplacementQueueEntry );
 
   mEntity = newEntity;
-  mEntityCreatedTime = QTime::currentTime();
 
   mLoaderJob = nullptr; // not owned by chunk node
 

@@ -17,6 +17,8 @@
 #define TINYOBJLOADER_USE_MAPBOX_EARCUT
 #include "qgsobj3dutils.h"
 
+#include <algorithm>
+#include <cmath>
 #include <tiny_obj_loader.h>
 #include <unordered_map>
 
@@ -78,6 +80,28 @@ std::vector<QgsMeshNodeData> QgsObj3DUtils::buildObjGeometries( const QString &f
     {
       const size_t faceVertexCount = size_t( shapes[shapeIdx].mesh.num_face_vertices[faceIdx] );
       const int matId = shapes[shapeIdx].mesh.material_ids[faceIdx];
+
+      // reject faces whose indices fall outside the attribute arrays so that a
+      // malformed OBJ file cannot cause out-of-bounds reads
+      bool faceValid = true;
+      for ( size_t v = 0; v < faceVertexCount; v++ )
+      {
+        const tinyobj::index_t idx = shapes[shapeIdx].mesh.indices[index_offset + v];
+        if ( idx.vertex_index < 0
+             || static_cast<size_t>( idx.vertex_index ) * 3 + 2 >= attrib.vertices.size()
+             || ( idx.normal_index >= 0 && static_cast<size_t>( idx.normal_index ) * 3 + 2 >= attrib.normals.size() )
+             || ( idx.texcoord_index >= 0 && static_cast<size_t>( idx.texcoord_index ) * 2 + 1 >= attrib.texcoords.size() ) )
+        {
+          faceValid = false;
+          break;
+        }
+      }
+      if ( !faceValid )
+      {
+        index_offset += faceVertexCount;
+        continue;
+      }
+
       std::vector<float> &data = matDataMap[matId];
 
       data.reserve( data.size() + faceVertexCount * floatsPerVertex );
@@ -224,10 +248,11 @@ std::vector<QgsMeshNodeData> QgsObj3DUtils::buildObjGeometries( const QString &f
       QgsPhongMaterial *phong = new QgsPhongMaterial();
       // we explicitly avoid setting the ambient color, it is defined as white in most MTL files
       // ideally, we should be using PBR material, rather than Phong
-      phong->setDiffuse( QColor::fromRgbF( m.diffuse[0], m.diffuse[1], m.diffuse[2] ) );
-      phong->setSpecular( QColor::fromRgbF( m.specular[0], m.specular[1], m.specular[2] ) );
-      phong->setShininess( m.shininess );
-      phong->setOpacity( m.dissolve );
+      const auto saneChannel = []( const double value ) { return std::isfinite( value ) ? std::clamp( value, 0.0, 1.0 ) : 0.0; };
+      phong->setDiffuse( QColor::fromRgbF( saneChannel( m.diffuse[0] ), saneChannel( m.diffuse[1] ), saneChannel( m.diffuse[2] ) ) );
+      phong->setSpecular( QColor::fromRgbF( saneChannel( m.specular[0] ), saneChannel( m.specular[1] ), saneChannel( m.specular[2] ) ) );
+      phong->setShininess( std::isfinite( m.shininess ) && m.shininess >= 0 ? static_cast<float>( m.shininess ) : 0.0f );
+      phong->setOpacity( std::isfinite( m.dissolve ) ? std::clamp( m.dissolve, 0.0f, 1.0f ) : 1.0f );
       mat = phong;
     }
 

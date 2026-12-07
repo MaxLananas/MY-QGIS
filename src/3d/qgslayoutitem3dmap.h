@@ -113,6 +113,10 @@ class _3D_EXPORT QgsLayoutItem3DMap : public QgsLayoutItem, public QgsTemporalRa
     bool writePropertiesToElement( QDomElement &element, QDomDocument &document, const QgsReadWriteContext &context ) const override;
     bool readPropertiesFromElement( const QDomElement &element, const QDomDocument &document, const QgsReadWriteContext &context ) override;
 
+  private:
+    //! Grants the unit test direct access to the XML property hooks
+    friend class TestQgsLayout3DMap;
+
   private slots:
     void onImageCaptured( const QImage &img );
     void onSceneStateChanged();

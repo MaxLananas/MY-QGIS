@@ -40,10 +40,12 @@
 #include <Qt3DExtras/QPhongMaterial>
 #include <Qt3DExtras/QText2DEntity>
 #include <Qt3DRender/QCamera>
+#include <Qt3DRender/QLayer>
 #include <Qt3DRender/QPointLight>
 #include <Qt3DRender/QRenderSettings>
 #include <Qt3DRender/QScreenRayCaster>
 #include <Qt3DRender/QSortPolicy>
+#include <Qt3DRender/QViewport>
 
 #include "moc_qgs3daxis.cpp"
 

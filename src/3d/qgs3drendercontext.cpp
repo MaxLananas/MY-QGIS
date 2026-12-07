@@ -29,7 +29,7 @@ Qgs3DRenderContext::Qgs3DRenderContext( const Qgs3DRenderContext &other )
   , mDpi( other.mDpi )
   , mFieldOfView( other.mFieldOfView )
   , mTerrainRenderingEnabled( other.mTerrainRenderingEnabled )
-  , mTerrainSettings( std::unique_ptr<QgsAbstractTerrainSettings>( other.mTerrainSettings->clone() ) )
+  , mTerrainSettings( other.mTerrainSettings ? std::unique_ptr<QgsAbstractTerrainSettings>( other.mTerrainSettings->clone() ) : nullptr )
   , mExpressionContext( other.mExpressionContext )
   , mTextureFilterQuality( other.mTextureFilterQuality )
   , mTerrainGenerator( other.mTerrainGenerator )
@@ -51,7 +51,7 @@ Qgs3DRenderContext &Qgs3DRenderContext::operator=( const Qgs3DRenderContext &oth
   mDpi = other.mDpi;
   mFieldOfView = other.mFieldOfView;
   mTerrainRenderingEnabled = other.mTerrainRenderingEnabled;
-  mTerrainSettings.reset( other.mTerrainSettings->clone() );
+  mTerrainSettings.reset( other.mTerrainSettings ? other.mTerrainSettings->clone() : nullptr );
   mExpressionContext = other.mExpressionContext;
   mTextureFilterQuality = other.mTextureFilterQuality;
   mTerrainGenerator = other.mTerrainGenerator;

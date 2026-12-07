@@ -39,19 +39,19 @@ class _3D_EXPORT QgsRayCastResult
     //! Ctor
     QgsRayCastResult();
 
-    //! Returns TRUE is ray did not intersect any layer or terrain entity
+    //! Returns TRUE if ray did not intersect any layer or terrain entity
     bool isEmpty() const;
 
-    //! Returns TRUE is ray hit at least one entity from a layer
+    //! Returns TRUE if ray hit at least one entity from a layer
     bool hasLayerHits() const;
 
     //! Returns pointers to the map layers of entities that were intersected by the ray
     QList<QgsMapLayer *> layers() const;
 
-    //! Returns all hits from entities of the specific \a layer
+    //! Returns all hits from entities of the specific \a layer, or an empty list if the layer had no hits or was deleted
     QList<QgsRayCastHit> layerHits( QgsMapLayer *layer ) const;
 
-    //! Returns TRUE is the ray intersected the terrain
+    //! Returns TRUE if the ray intersected the terrain
     bool hasTerrainHits() const;
 
     //! Returns all terrain intersection hits
@@ -60,13 +60,16 @@ class _3D_EXPORT QgsRayCastResult
     //! Returns all the hits from both layer and terrain intersections
     QList<QgsRayCastHit> allHits() const;
 
-    //! Adds all \a hits from \a layer to the result
+    //! Adds all \a hits from \a layer to the result; null layers and empty hit lists are ignored
     void addLayerHits( QgsMapLayer *layer, const QList<QgsRayCastHit> &hits );
 
     //! Adds all terrain \a hits to the result
     void addTerrainHits( const QList<QgsRayCastHit> &hits );
 
   private:
+    //! Removes stored results of layers which have been deleted
+    void pruneDeletedLayers();
+
     QHash<QgsMapLayer *, QList<QgsRayCastHit>> mLayerResults;
     QHash<QgsMapLayer *, QPointer<QgsMapLayer>> mLayerPointers;
     QList<QgsRayCastHit> mTerrainResults;

@@ -26,6 +26,8 @@
 #include <Qt3DRender/QGraphicsApiFilter>
 #include <Qt3DRender/QLayer>
 #include <Qt3DRender/QMaterial>
+#include <Qt3DRender/QRenderPass>
+#include <Qt3DRender/QShaderProgram>
 #include <Qt3DRender/QTechnique>
 
 #include "moc_qgsrenderpassquad.cpp"

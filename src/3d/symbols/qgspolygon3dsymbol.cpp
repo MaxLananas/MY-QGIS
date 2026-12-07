@@ -15,6 +15,8 @@
 
 #include "qgspolygon3dsymbol.h"
 
+#include <cmath>
+
 #include "qgs3d.h"
 #include "qgs3dsceneexporter.h"
 #include "qgs3dutils.h"
@@ -95,8 +97,10 @@ void QgsPolygon3DSymbol::readXml( const QDomElement &elem, const QgsReadWriteCon
   const QDomElement elemDataProperties = elem.firstChildElement( u"data"_s );
   mAltClamping = Qgs3DUtils::altClampingFromString( elemDataProperties.attribute( u"alt-clamping"_s ) );
   mAltBinding = Qgs3DUtils::altBindingFromString( elemDataProperties.attribute( u"alt-binding"_s ) );
-  mOffset = elemDataProperties.attribute( u"offset"_s ).toFloat();
-  mExtrusionHeight = elemDataProperties.attribute( u"extrusion-height"_s ).toFloat();
+  const float offset = elemDataProperties.attribute( u"offset"_s ).toFloat();
+  mOffset = std::isfinite( offset ) ? offset : 0.0f;
+  const float extrusionHeight = elemDataProperties.attribute( u"extrusion-height"_s ).toFloat();
+  mExtrusionHeight = std::isfinite( extrusionHeight ) ? extrusionHeight : 0.0f;
   mCullingMode = Qgs3DUtils::cullingModeFromString( elemDataProperties.attribute( u"culling-mode"_s ) );
   mInvertNormals = elemDataProperties.attribute( u"invert-normals"_s ).toInt();
   mAddBackFaces = elemDataProperties.attribute( u"add-back-faces"_s ).toInt();
@@ -117,7 +121,8 @@ void QgsPolygon3DSymbol::readXml( const QDomElement &elem, const QgsReadWriteCon
   if ( !elemEdges.isNull() )
   {
     mEdgesEnabled = elemEdges.attribute( u"enabled"_s ).toInt();
-    mEdgeWidth = elemEdges.attribute( u"width"_s ).toFloat();
+    const float edgeWidth = elemEdges.attribute( u"width"_s ).toFloat();
+    mEdgeWidth = std::isfinite( edgeWidth ) ? edgeWidth : 0.0f;
     mEdgeColor = QgsColorUtils::colorFromString( elemEdges.attribute( u"color"_s ) );
   }
 }

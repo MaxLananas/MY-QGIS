@@ -105,7 +105,10 @@ QPoint QgsFontTextureAtlas::pixelOffsetForGrapheme( const QString &string, int g
   if ( it == mStringMetrics.constEnd() )
     return QPoint();
 
-  const GraphemeMetric &graphemeMetrics = it.value().graphemeMetrics[graphemeIndex];
+  // value() keeps out-of-range indices safe: the default metric has an empty
+  // grapheme, which is never packed into the atlas, so the lookup below fails
+  // gracefully and returns a null offset
+  const GraphemeMetric &graphemeMetrics = it.value().graphemeMetrics.value( graphemeIndex );
   auto charIt = mGraphemeIndices.constFind( graphemeMetrics.grapheme );
   if ( charIt == mGraphemeIndices.constEnd() )
     return QPoint();

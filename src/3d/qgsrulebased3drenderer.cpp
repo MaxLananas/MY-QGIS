@@ -271,8 +271,10 @@ void QgsRuleBased3DRenderer::Rule::prepare( const Qgs3DRenderContext &context, Q
 {
   if ( mSymbol )
   {
-    QgsFeature3DHandler *handler = handlers[this];
-    if ( !handler->prepare( context, attributeNames, chunkExtent ) )
+    // the handler may be absent when the symbol type has no handler factory;
+    // use value() so a missing entry is not inserted as a null pointer
+    QgsFeature3DHandler *handler = handlers.value( this );
+    if ( handler && !handler->prepare( context, attributeNames, chunkExtent ) )
     {
       handlers.remove( this );
       delete handler;

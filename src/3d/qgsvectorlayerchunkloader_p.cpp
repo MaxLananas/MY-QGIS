@@ -340,6 +340,9 @@ QFuture<QVector<QgsChunkNode *>> QgsVectorLayerChunkLoader::createChildren( QgsC
   const QgsChunkNodeId nodeId = node->tileId();
   const float childError = node->error() / 2;
 
+  if ( nodeId.d >= QgsGlobeUtils::MAX_LEVEL )
+    return QtFuture::makeReadyValueFuture( children ); // splitting further would overflow the node coordinates
+
   if ( nodeId.d == 0 )
   {
     const QgsChunkNodeId westId( 1, 0, 0 );

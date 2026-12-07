@@ -32,6 +32,7 @@
 
 #include <QString>
 #include <QTimer>
+#include <Qt3DRender/QLayer>
 
 #include "moc_qgs3dhighlightfeaturehandler.cpp"
 

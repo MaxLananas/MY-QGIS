@@ -29,12 +29,14 @@
 #include <QMap>
 #include <QString>
 #include <Qt3DCore/QEntity>
+#include <Qt3DRender/QAbstractTexture>
 #include <Qt3DRender/QEffect>
 #include <Qt3DRender/QGraphicsApiFilter>
 #include <Qt3DRender/QPaintedTextureImage>
 #include <Qt3DRender/QParameter>
 #include <Qt3DRender/QTechnique>
 #include <Qt3DRender/QTexture>
+#include <Qt3DRender/QTextureWrapMode>
 
 using namespace Qt::StringLiterals;
 
@@ -189,7 +191,7 @@ bool QgsPhongTexturedMaterial3DHandler::updatePreviewScene( Qt3DCore::QEntity *s
   const QgsPhongTexturedMaterialSettings *phongSettings = qgis::down_cast< const QgsPhongTexturedMaterialSettings * >( settings );
 
   QgsMaterial *material = sceneRoot->findChild<QgsMaterial *>();
-  if ( material->objectName() != "phongTexturedMaterial"_L1 )
+  if ( !material || material->objectName() != "phongTexturedMaterial"_L1 )
     return false;
 
   Qt3DRender::QEffect *effect = material->effect();

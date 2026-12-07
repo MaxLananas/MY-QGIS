@@ -15,6 +15,8 @@
 
 #include "qgsline3dsymbol.h"
 
+#include <cmath>
+
 #include "qgis.h"
 #include "qgs3d.h"
 #include "qgs3dexportobject.h"
@@ -77,9 +79,12 @@ void QgsLine3DSymbol::readXml( const QDomElement &elem, const QgsReadWriteContex
   const QDomElement elemDataProperties = elem.firstChildElement( u"data"_s );
   mAltClamping = Qgs3DUtils::altClampingFromString( elemDataProperties.attribute( u"alt-clamping"_s ) );
   mAltBinding = Qgs3DUtils::altBindingFromString( elemDataProperties.attribute( u"alt-binding"_s ) );
-  mOffset = elemDataProperties.attribute( u"offset"_s ).toFloat();
-  mExtrusionHeight = elemDataProperties.attribute( u"extrusion-height"_s ).toFloat();
-  mWidth = elemDataProperties.attribute( u"width"_s ).toFloat();
+  const float offset = elemDataProperties.attribute( u"offset"_s ).toFloat();
+  mOffset = std::isfinite( offset ) ? offset : 0.0f;
+  const float extrusionHeight = elemDataProperties.attribute( u"extrusion-height"_s ).toFloat();
+  mExtrusionHeight = std::isfinite( extrusionHeight ) ? extrusionHeight : 0.0f;
+  const float width = elemDataProperties.attribute( u"width"_s ).toFloat();
+  mWidth = std::isfinite( width ) ? width : 0.0f;
   mRenderAsSimpleLines = elemDataProperties.attribute( u"simple-lines"_s, u"0"_s ).toInt();
 
   const QDomElement elemMaterial = elem.firstChildElement( u"material"_s );

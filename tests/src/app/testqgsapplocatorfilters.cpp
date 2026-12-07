@@ -71,6 +71,7 @@ class TestQgsAppLocatorFilters : public QObject
     void testLayers();
     void testLayouts();
     void testSearchActiveLayer();
+    void testFidJump();
     void testActiveLayerFieldRestriction();
     void testActiveLayerCompletion();
     void testSearchAllLayers();
@@ -81,7 +82,7 @@ class TestQgsAppLocatorFilters : public QObject
   private:
     QgisApp *mQgisApp = nullptr;
 
-    QList<QgsLocatorResult> gatherResults( QgsLocatorFilter *filter, const QString &string, const QgsLocatorContext &context );
+    QList<QgsLocatorResult> gatherResults( QgsLocatorFilter *filter, const QString &string, const QgsLocatorContext &context, int cancelAfter = -1 );
 };
 
 //runs before all tests
@@ -244,6 +245,70 @@ void TestQgsAppLocatorFilters::testSearchActiveLayer()
   QgsProject::instance()->removeAllMapLayers();
 }
 
+void TestQgsAppLocatorFilters::testFidJump()
+{
+  const QString layerDef = u"Point?crs=epsg:4326&field=pk:integer&field=my_text:string"_s;
+  QgsVectorLayer *vl = new QgsVectorLayer( layerDef, u"FidLayer"_s, u"memory"_s );
+  QgsProject::instance()->addMapLayer( vl );
+
+  QgsFeature f;
+  f.setAttributes( QVector<QVariant>() << 1 << u"first"_s );
+  vl->dataProvider()->addFeature( f );
+  QgsFeature f2;
+  f2.setAttributes( QVector<QVariant>() << 2 << u"second"_s );
+  vl->dataProvider()->addFeature( f2 );
+  // memory provider assigns FIDs 1 and 2 in insertion order
+  QgsFeature f3;
+  f3.setAttributes( QVector<QVariant>() << 3 << u"second again"_s );
+  vl->dataProvider()->addFeature( f3 );
+
+  vl->setDisplayExpression( u"\"my_text\""_s );
+  mQgisApp->setActiveLayer( vl );
+
+  QgsActiveLayerFeaturesLocatorFilter filter;
+  const QgsLocatorContext context;
+
+  // existing FID: top result is the direct jump
+  QList<QgsLocatorResult> results = gatherResults( &filter, u"2"_s, context );
+  QCOMPARE( results.count(), 1 );
+  QCOMPARE( results.at( 0 ).displayString, u"Jump to feature #2"_s );
+  QCOMPARE( results.at( 0 ).userData().toMap().value( u"feature_id"_s ).value<QgsFeatureId>(), static_cast<QgsFeatureId>( 2 ) );
+  QCOMPARE( results.at( 0 ).score, 1.0 );
+
+  // non-existent FID: no jump result
+  results = gatherResults( &filter, u"99"_s, context );
+  QCOMPARE( results.count(), 0 );
+
+  // single digit must not be skipped by the short-string guard
+  results = gatherResults( &filter, u"1"_s, context );
+  QCOMPARE( results.count(), 1 );
+  QCOMPARE( results.at( 0 ).displayString, u"Jump to feature #1"_s );
+
+  // negative and non-integer strings: no FID lookup
+  results = gatherResults( &filter, u"-2"_s, context );
+  QCOMPARE( results.count(), 0 );
+  results = gatherResults( &filter, u"2.0"_s, context );
+  QCOMPARE( results.count(), 0 );
+
+  // two features match the display expression ("second", "second again"):
+  // canceling the fetch after the first result must stop it at exactly one
+  results = gatherResults( &filter, u"ond"_s, context, 1 ); //#spellok
+  QCOMPARE( results.count(), 1 );
+
+  QgsProject::instance()->removeAllMapLayers();
+
+  // no active layer anymore: a numeric string must not leak a jump into the
+  // previously prepared layer
+  results = gatherResults( &filter, u"2"_s, context );
+  QCOMPARE( results.count(), 0 );
+
+  // a canceled search leaves the display-title iterator HALF-CONSUMED; after
+  // the layers are gone the stale snapshot iterator must never be resumed —
+  // prepare() resets it on every early return
+  results = gatherResults( &filter, u"ond"_s, context ); //#spellok
+  QCOMPARE( results.count(), 0 );
+}
+
 void TestQgsAppLocatorFilters::testActiveLayerFieldRestriction()
 {
   bool isRestricting = false;
@@ -364,10 +429,21 @@ void TestQgsAppLocatorFilters::testSearchAllLayersPrioritizeExactMatch()
   QgsProject::instance()->removeAllMapLayers();
 }
 
-QList<QgsLocatorResult> TestQgsAppLocatorFilters::gatherResults( QgsLocatorFilter *filter, const QString &string, const QgsLocatorContext &context )
+QList<QgsLocatorResult> TestQgsAppLocatorFilters::gatherResults( QgsLocatorFilter *filter, const QString &string, const QgsLocatorContext &context, int cancelAfter )
 {
   const QSignalSpy spy( filter, &QgsLocatorFilter::resultFetched );
   QgsFeedback f;
+  int fetched = 0;
+  if ( cancelAfter >= 0 )
+  {
+    // cancel mid-fetch exactly the way the locator widget does on every
+    // keystroke; the feedback doubles as the receiver context so the
+    // connection dies with the scope (no dangling capture)
+    QObject::connect( filter, &QgsLocatorFilter::resultFetched, &f, [&f, &fetched, cancelAfter] {
+      if ( ++fetched >= cancelAfter )
+        f.cancel();
+    } );
+  }
   filter->prepare( string, context );
   filter->fetchResults( string, context, &f );
 

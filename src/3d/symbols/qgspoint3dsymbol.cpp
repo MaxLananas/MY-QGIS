@@ -15,6 +15,8 @@
 
 #include "qgspoint3dsymbol.h"
 
+#include <algorithm>
+
 #include "qgs3d.h"
 #include "qgs3dexportobject.h"
 #include "qgs3dsceneexporter.h"
@@ -202,14 +204,14 @@ QVariant QgsPoint3DSymbol::shapeProperty( const QString &property ) const
       if ( property == "length"_L1 )
       {
         const float length = mShapeProperties.value( property ).toFloat();
-        if ( length == 0 )
+        if ( !( length > 0 ) )
           return 10;
         return length;
       }
       else if ( property == "radius"_L1 )
       {
         const float radius = mShapeProperties.value( property ).toFloat();
-        if ( radius == 0 )
+        if ( !( radius > 0 ) )
           return 10;
         return radius;
       }
@@ -220,25 +222,28 @@ QVariant QgsPoint3DSymbol::shapeProperty( const QString &property ) const
       if ( property == "radius"_L1 )
       {
         const float radius = mShapeProperties.value( property ).toFloat();
-        if ( radius == 0 )
+        if ( !( radius > 0 ) )
           return 10;
         return radius;
       }
       else if ( property == "rings"_L1 )
       {
         constexpr int DEFAULT_RINGS = 16;
+        constexpr int MAX_RINGS = 1024;
         const int rings = mShapeProperties.value( property, DEFAULT_RINGS ).toInt();
-        if ( rings == 0 )
+        if ( !( rings > 0 ) )
           return DEFAULT_RINGS;
-        return rings;
+        // cap the subdivision count so hostile values cannot stall tessellation
+        return std::min( rings, MAX_RINGS );
       }
       else if ( property == "slices"_L1 )
       {
         constexpr int DEFAULT_SLICES = 16;
+        constexpr int MAX_SLICES = 1024;
         const int slices = mShapeProperties.value( property, DEFAULT_SLICES ).toInt();
-        if ( slices == 0 )
+        if ( !( slices > 0 ) )
           return DEFAULT_SLICES;
-        return slices;
+        return std::min( slices, MAX_SLICES );
       }
       break;
     }
@@ -247,7 +252,7 @@ QVariant QgsPoint3DSymbol::shapeProperty( const QString &property ) const
       if ( property == "length"_L1 )
       {
         const float length = mShapeProperties.value( property ).toFloat();
-        if ( length == 0 )
+        if ( !( length > 0 ) )
           return 10;
         return length;
       }
@@ -258,7 +263,7 @@ QVariant QgsPoint3DSymbol::shapeProperty( const QString &property ) const
       if ( property == "size"_L1 )
       {
         const float size = mShapeProperties.value( property ).toFloat();
-        if ( size == 0 )
+        if ( !( size > 0 ) )
           return 10;
         return size;
       }
@@ -269,14 +274,14 @@ QVariant QgsPoint3DSymbol::shapeProperty( const QString &property ) const
       if ( property == "radius"_L1 )
       {
         const float radius = mShapeProperties.value( property ).toFloat();
-        if ( radius == 0 )
+        if ( !( radius > 0 ) )
           return 10;
         return radius;
       }
       else if ( property == "minorRadius"_L1 )
       {
         const float minorRadius = mShapeProperties.value( property ).toFloat();
-        if ( minorRadius == 0 )
+        if ( !( minorRadius > 0 ) )
           return 5;
         return minorRadius;
       }
@@ -287,7 +292,7 @@ QVariant QgsPoint3DSymbol::shapeProperty( const QString &property ) const
       if ( property == "size"_L1 )
       {
         const float size = mShapeProperties.value( property ).toFloat();
-        if ( size == 0 )
+        if ( !( size > 0 ) )
           return 10;
         return size;
       }
@@ -298,7 +303,7 @@ QVariant QgsPoint3DSymbol::shapeProperty( const QString &property ) const
       if ( property == "depth"_L1 )
       {
         const float depth = mShapeProperties.value( property ).toFloat();
-        if ( depth == 0 )
+        if ( !( depth > 0 ) )
           return 1;
         return depth;
       }

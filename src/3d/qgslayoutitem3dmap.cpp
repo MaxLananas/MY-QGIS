@@ -268,7 +268,7 @@ bool QgsLayoutItem3DMap::readPropertiesFromElement( const QDomElement &element, 
   if ( isTemporal() )
   {
     QDateTime begin = QDateTime::fromString( elemTemporal.attribute( u"temporalRangeBegin"_s ), Qt::ISODate );
-    QDateTime end = QDateTime::fromString( elemTemporal.attribute( u"temporalRangeBegin"_s ), Qt::ISODate );
+    QDateTime end = QDateTime::fromString( elemTemporal.attribute( u"temporalRangeEnd"_s ), Qt::ISODate );
     setTemporalRange( QgsDateTimeRange( begin, end ) );
   }
 

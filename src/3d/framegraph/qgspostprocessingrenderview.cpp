@@ -22,8 +22,11 @@
 #include "qgsshadowrenderview.h"
 
 #include <QNode>
+#include <Qt3DCore/QEntity>
+#include <Qt3DRender/QAbstractTexture>
 #include <Qt3DRender/QCameraSelector>
 #include <Qt3DRender/QClearBuffers>
+#include <Qt3DRender/QFrameGraphNode>
 #include <Qt3DRender/QLayer>
 #include <Qt3DRender/QLayerFilter>
 #include <Qt3DRender/QNoDraw>

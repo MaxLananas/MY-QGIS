@@ -99,6 +99,16 @@ class _3D_EXPORT Qgs3DSymbolUtils
      * \since QGIS 4.4
      */
     static std::unique_ptr<QgsAbstract3DSymbol> create3DSymbolFrom2D( const QgsVectorLayer *vLayer, const QgsSymbol *symbol2D );
+
+    /**
+     * Converts a \a size expressed in the 2D \a unit into 3D scene units, using the
+     * 2D map distance unit \a units2D and the 3D scene distance unit \a units3D.
+     *
+     * Non-finite sizes are converted to 0. Other non-positive sizes are returned unchanged.
+     *
+     * \since QGIS 4.4
+     */
+    static double convert2DSizeTo3DSceneUnits( double size, Qgis::RenderUnit unit, Qgis::DistanceUnit units2D, Qgis::DistanceUnit units3D );
 };
 
 #endif // QGS3DSYMBOLUTILS_H

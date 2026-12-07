@@ -14,6 +14,7 @@
  ***************************************************************************/
 
 #include "qgs3d.h"
+#include "qgs3danimationsettings.h"
 #include "qgs3dmapscene.h"
 #include "qgs3dutils.h"
 #include "qgsbox3d.h"
@@ -85,6 +86,7 @@ class TestQgs3DUtils : public QgsTest
     void testQgsRay3D();
     void testDefinesToShaderCode();
     void testDecomposeTransformMatrix();
+    void testExportAnimationValidation();
     void testScreenPointToMapCoordinates();
     void testLineSegmentToClippingPlanes();
     void testLineSegmentToCameraPose();
@@ -777,6 +779,45 @@ void TestQgs3DUtils::testDetermineTextureFormat()
 
   QCOMPARE( actualFormat, expectedFormat );
   QCOMPARE( requiresConversionToRgb, expectedRequiresConversion );
+}
+
+void TestQgs3DUtils::testExportAnimationValidation()
+{
+  Qgs3DAnimationSettings settings;
+  Qgs3DAnimationSettings::Keyframes frames;
+
+  Qgs3DAnimationSettings::Keyframe start;
+  start.time = 0;
+  start.point.set( 0, 0, 0 );
+  start.dist = 100;
+  frames << start;
+
+  Qgs3DAnimationSettings::Keyframe end;
+  end.time = 1;
+  end.point.set( 10, 0, 0 );
+  end.dist = 200;
+  frames << end;
+
+  settings.setKeyframes( frames );
+
+  Qgs3DMapSettings mapSettings;
+  QString error;
+
+  // a zero or negative frame rate would stall or invert the export loop and
+  // must be rejected before any engine is created
+  error.clear();
+  QVERIFY( !Qgs3DUtils::exportAnimation( settings, mapSettings, 0, QString(), QString(), QSize(), error, nullptr ) );
+  QVERIFY( !error.isEmpty() );
+
+  error.clear();
+  QVERIFY( !Qgs3DUtils::exportAnimation( settings, mapSettings, -25, QString(), QString(), QSize(), error, nullptr ) );
+  QVERIFY( !error.isEmpty() );
+
+  // with a sane frame rate the validation proceeds to the filename template
+  // check, still without constructing an engine
+  error.clear();
+  QVERIFY( !Qgs3DUtils::exportAnimation( settings, mapSettings, 30, QString(), QString(), QSize(), error, nullptr ) );
+  QVERIFY( error.contains( u"Filename template"_s ) );
 }
 
 QGSTEST_MAIN( TestQgs3DUtils )
