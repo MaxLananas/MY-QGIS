@@ -436,7 +436,7 @@
   </widget>
   <action name="mActionOpen">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionFileOpen.svg</normaloff>:/images/themes/default/mActionFileOpen.svg</iconset>
    </property>
    <property name="text">
@@ -451,7 +451,7 @@
   </action>
   <action name="mActionSave">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionFileSave.svg</normaloff>:/images/themes/default/mActionFileSave.svg</iconset>
    </property>
    <property name="text">
@@ -466,7 +466,7 @@
   </action>
   <action name="mActionSaveAs">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionFileSaveAs.svg</normaloff>:/images/themes/default/mActionFileSaveAs.svg</iconset>
    </property>
    <property name="text">
@@ -481,7 +481,7 @@
   </action>
   <action name="mActionZoomActual">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionZoomActual.svg</normaloff>:/images/themes/default/mActionZoomActual.svg</iconset>
    </property>
    <property name="text">
@@ -496,7 +496,7 @@
   </action>
   <action name="mActionZoomIn">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionZoomIn.svg</normaloff>:/images/themes/default/mActionZoomIn.svg</iconset>
    </property>
    <property name="text">
@@ -511,7 +511,7 @@
   </action>
   <action name="mActionZoomOut">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionZoomOut.svg</normaloff>:/images/themes/default/mActionZoomOut.svg</iconset>
    </property>
    <property name="text">
@@ -526,7 +526,7 @@
   </action>
   <action name="mActionExportImage">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionSaveMapAsImage.svg</normaloff>:/images/themes/default/mActionSaveMapAsImage.svg</iconset>
    </property>
    <property name="text">
@@ -538,7 +538,7 @@
   </action>
   <action name="mActionZoomToItems">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionZoomFullExtent.svg</normaloff>:/images/themes/default/mActionZoomFullExtent.svg</iconset>
    </property>
    <property name="text">
@@ -553,7 +553,7 @@
   </action>
   <action name="mActionExportPdf">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionSaveAsPDF.svg</normaloff>:/images/themes/default/mActionSaveAsPDF.svg</iconset>
    </property>
    <property name="text">
@@ -565,7 +565,7 @@
   </action>
   <action name="mActionExportSvg">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionSaveAsSVG.svg</normaloff>:/images/themes/default/mActionSaveAsSVG.svg</iconset>
    </property>
    <property name="text">
@@ -577,7 +577,7 @@
   </action>
   <action name="mActionExportPython">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionSaveAsPython.svg</normaloff>:/images/themes/default/mActionSaveAsPython.svg</iconset>
    </property>
    <property name="text">
@@ -589,7 +589,7 @@
   </action>
   <action name="mActionEditHelp">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionEditHelpContent.svg</normaloff>:/images/themes/default/mActionEditHelpContent.svg</iconset>
    </property>
    <property name="text">
@@ -601,7 +601,7 @@
   </action>
   <action name="mActionRun">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionStart.svg</normaloff>:/images/themes/default/mActionStart.svg</iconset>
    </property>
    <property name="text">
@@ -616,7 +616,7 @@
   </action>
   <action name="mActionSaveInProject">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mAddToProject.svg</normaloff>:/images/themes/default/mAddToProject.svg</iconset>
    </property>
    <property name="text">
@@ -641,7 +641,7 @@
   </action>
   <action name="mActionExportAsScriptAlgorithm">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionSaveAsPython.svg</normaloff>:/images/themes/default/mActionSaveAsPython.svg</iconset>
    </property>
    <property name="text">
@@ -650,7 +650,7 @@
   </action>
   <action name="mActionDeleteComponents">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionDeleteSelected.svg</normaloff>:/images/themes/default/mActionDeleteSelected.svg</iconset>
    </property>
    <property name="text">
@@ -678,7 +678,7 @@
   </action>
   <action name="mActionSelectAll">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionSelectAll.svg</normaloff>:/images/themes/default/mActionSelectAll.svg</iconset>
    </property>
    <property name="text">
@@ -695,7 +695,7 @@
   </action>
   <action name="mActionValidate">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mIconSuccess.svg</normaloff>:/images/themes/default/mIconSuccess.svg</iconset>
    </property>
    <property name="text">
@@ -723,7 +723,7 @@
     <bool>true</bool>
    </property>
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionPan.svg</normaloff>:/images/themes/default/mActionPan.svg</iconset>
    </property>
    <property name="text">
@@ -738,7 +738,7 @@
     <bool>true</bool>
    </property>
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionSelect.svg</normaloff>:/images/themes/default/mActionSelect.svg</iconset>
    </property>
    <property name="text">
@@ -753,7 +753,7 @@
   </action>
   <action name="mActionNew">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionFileNew.svg</normaloff>:/images/themes/default/mActionFileNew.svg</iconset>
    </property>
    <property name="text">
@@ -770,7 +770,7 @@
   </action>
   <action name="mActionRunSelectedSteps">
    <property name="icon">
-    <iconset resource="../../../images/images.qrc">
+    <iconset resource="../../../../images/images.qrc">
      <normaloff>:/images/themes/default/mActionRunSelected.svg</normaloff>:/images/themes/default/mActionRunSelected.svg</iconset>
    </property>
    <property name="text">
@@ -836,7 +836,7 @@
   </customwidget>
  </customwidgets>
  <resources>
-  <include location="../../../images/images.qrc"/>
+  <include location="../../../../images/images.qrc"/>
  </resources>
  <connections/>
 </ui>

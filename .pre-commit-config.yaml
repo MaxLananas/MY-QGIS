@@ -86,6 +86,23 @@ repos:
         args: [--fix]
       - id: ruff-format
 
+  - repo: local
+    hooks:
+      - id: workflow-shell-lint
+        name: workflow-shell-lint
+        entry: python3 scripts/build-perf/lint_workflow_shell.py
+        language: system
+        files: '^\.github/workflows/.*\.yml$'
+        pass_filenames: false
+  - repo: local
+    hooks:
+      - id: build-diagnosis-tests
+        name: build-diagnosis-tests
+        entry: python3 -m unittest discover -s scripts/build-perf -p test_compile_diagnosis.py
+        language: system
+        files: '^(scripts/build-perf/(compile_diagnosis|test_compile_diagnosis)\.py|\.github/workflows/windows-qt6\.yml)$'
+        pass_filenames: false
+
   # MUST run last
   - repo: local
     hooks:

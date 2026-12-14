@@ -16,6 +16,7 @@
 #include "qgsraycastcontext.h"
 
 #include <algorithm>
+#include <cmath>
 
 void QgsRayCastContext::setSingleResult( bool enable )
 {
@@ -34,12 +35,16 @@ float QgsRayCastContext::maximumDistance() const
 
 void QgsRayCastContext::setMaximumDistance( float distance )
 {
-  mMaxDistance = distance;
+  // A non-finite distance cannot bound the ray, fall back to the documented
+  // default instead of silently rejecting every intersection downstream
+  mMaxDistance = std::isfinite( distance ) ? distance : -1.0f;
 }
 
 void QgsRayCastContext::setAngleThreshold( float angle )
 {
-  mAngleThreshold = std::clamp( angle, 0.f, 90.f );
+  // std::clamp passes NaN through untouched, which would silently disable
+  // the cone filter for point cloud intersections; infinities clamp fine
+  mAngleThreshold = std::isnan( angle ) ? 0.f : std::clamp( angle, 0.f, 90.f );
 }
 
 float QgsRayCastContext::angleThreshold() const

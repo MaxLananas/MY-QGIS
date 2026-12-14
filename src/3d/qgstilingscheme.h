@@ -53,7 +53,11 @@ class _3D_EXPORT QgsTilingScheme
     //! Returns map coordinates of the extent of a tile
     QgsRectangle tileToExtent( const QgsChunkNodeId &nodeId ) const;
 
-    //! Returns coordinates of a tile that most tightly fits the whole extent
+    /**
+     * Returns coordinates of a tile that most tightly fits the whole extent.
+     * The depth is bounded by the range of integer tile coordinates.
+     * Returns the root tile for an invalid scheme or non-finite extent.
+     */
     void extentToTile( const QgsRectangle &extent, int &x, int &y, int &z ) const;
 
     //! Returns CRS of the tiling scheme

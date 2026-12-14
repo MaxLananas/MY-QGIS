@@ -17,6 +17,8 @@
 
 #include "qgsmesh3dmaterial_p.h"
 
+#include <algorithm>
+
 #include "qgs3dutils.h"
 #include "qgscolorramptexture.h"
 #include "qgsmeshlayer.h"
@@ -217,8 +219,10 @@ void QgsMesh3DMaterial::configureArrows( QgsMeshLayer *layer, const QgsDateTimeR
     // construct grid
     const QgsRectangle gridExtent = layer->triangularMesh()->extent();
     gridSize = QSize( maxSize, maxSize );
-    double xSpacing = mSymbol->arrowsSpacing();
-    double ySpacing = mSymbol->arrowsSpacing();
+    // a zero or negative spacing would divide by zero below: clamp it so the
+    // grid falls back to the maximum allowed density via the desiredXSize path
+    double xSpacing = std::max( mSymbol->arrowsSpacing(), 1e-9 );
+    double ySpacing = std::max( mSymbol->arrowsSpacing(), 1e-9 );
     // check the size of the grid and adjust the spacing if needed
     const int desiredXSize = int( gridExtent.width() / xSpacing );
     if ( desiredXSize > maxSize )

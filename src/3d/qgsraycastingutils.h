@@ -48,6 +48,8 @@ namespace QgsRayCastingUtils
    * Tests whether a triangular mesh is intersected by a ray. Returns whether an intersection
    * was found. If found, it outputs the point at which the intersection happened in world coordinates and
    * the index of the intersecting triangle.
+   * Malformed attribute buffers are rejected, and triangles referencing missing
+   * vertices are ignored. Incomplete trailing triangles are not tested.
    * \since QGIS 4.0
    */
   bool rayMeshIntersection( Qt3DRender::QGeometryRenderer *geometryRenderer, const QgsRay3D &r, float maxDist, const QMatrix4x4 &worldTransform, QVector3D &intPt, int &triangleIndex );

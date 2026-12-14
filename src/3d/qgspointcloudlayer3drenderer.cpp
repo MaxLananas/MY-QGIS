@@ -15,6 +15,7 @@
 
 #include "qgspointcloudlayer3drenderer.h"
 
+#include <cmath>
 #include <memory>
 
 #include "qgs3dsymbolregistry.h"
@@ -233,10 +234,12 @@ void QgsPointCloudLayer3DRenderer::readXml( const QDomElement &elem, const QgsRe
 
   const QString symbolType = elemSymbol.attribute( u"type"_s );
   mShowBoundingBoxes = elem.attribute( u"show-bounding-boxes"_s, u"0"_s ).toInt();
-  mMaximumScreenError = elem.attribute( u"max-screen-error"_s, u"3.0"_s ).toDouble();
+  const double maximumScreenError = elem.attribute( u"max-screen-error"_s, u"3.0"_s ).toDouble();
+  mMaximumScreenError = ( std::isfinite( maximumScreenError ) && maximumScreenError > 0.0 ) ? maximumScreenError : 3.0;
   mPointBudget = elem.attribute( u"point-budget"_s, u"5000000"_s ).toInt();
   mZoomOutBehavior = qgsEnumKeyToValue( elem.attribute( u"zoom-out-behavior"_s ), Qgis::PointCloudZoomOutRenderBehavior::RenderExtents );
-  mOverviewSwitchingScale = elem.attribute( u"overview-switching-scale"_s, u"1.0"_s ).toDouble();
+  const double overviewSwitchingScale = elem.attribute( u"overview-switching-scale"_s, u"1.0"_s ).toDouble();
+  mOverviewSwitchingScale = ( std::isfinite( overviewSwitchingScale ) && overviewSwitchingScale > 0.0 ) ? overviewSwitchingScale : 1.0;
 
   if ( symbolType == "single-color"_L1 )
     mSymbol = std::make_unique<QgsSingleColorPointCloud3DSymbol>();

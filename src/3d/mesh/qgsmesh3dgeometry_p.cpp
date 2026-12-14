@@ -254,17 +254,17 @@ static QByteArray createDatasetIndexData( const QgsTriangularMesh &mesh, const Q
   const QList<int> facesInExtent = mesh.faceIndexesForRectangle( extent );
   int activeFaceCount = 0;
 
-  // First we need to know about the count of active faces
-  if ( mActiveFaceFlagValues.active().isEmpty() )
-    activeFaceCount = facesInExtent.count();
-  else
+  // First we need to know about the count of active faces.
+  // Void (empty) triangles must be excluded here exactly like in the write
+  // loop below, otherwise the index buffer count would not match its content
+  // and face.at() would read past the end of empty faces.
+  for ( const int triangleFaceIndex : facesInExtent )
   {
-    for ( const int triangleFaceIndex : facesInExtent )
-    {
-      const int nativeIndex = mesh.trianglesToNativeFaces()[triangleFaceIndex];
-      if ( mActiveFaceFlagValues.active( nativeIndex ) )
-        activeFaceCount++;
-    }
+    if ( mesh.triangles().at( triangleFaceIndex ).isEmpty() )
+      continue;
+
+    if ( mActiveFaceFlagValues.active().isEmpty() || mActiveFaceFlagValues.active( mesh.trianglesToNativeFaces()[triangleFaceIndex] ) )
+      activeFaceCount++;
   }
 
   const quint32 indices = static_cast<quint32>( 3 * activeFaceCount );
@@ -274,11 +274,15 @@ static QByteArray createDatasetIndexData( const QgsTriangularMesh &mesh, const Q
 
   for ( const int triangleFaceIndex : facesInExtent )
   {
+    const QgsMeshFace &face = mesh.triangles().at( triangleFaceIndex );
+    if ( face.isEmpty() )
+      continue;
+
     const int nativeIndex = mesh.trianglesToNativeFaces()[triangleFaceIndex];
     const bool isActive = mActiveFaceFlagValues.active().isEmpty() || mActiveFaceFlagValues.active( nativeIndex );
     if ( !isActive )
       continue;
-    const QgsMeshFace &face = mesh.triangles().at( triangleFaceIndex );
+
     for ( int j = 0; j < 3; ++j )
       *indexPtr++ = quint32( face.at( j ) );
   }

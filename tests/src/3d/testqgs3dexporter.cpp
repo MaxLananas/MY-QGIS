@@ -13,6 +13,8 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <limits>
+
 #include "qgs3d.h"
 #include "qgs3dexportobject.h"
 #include "qgs3dmapscene.h"
@@ -51,6 +53,11 @@ class TestQgs3DExporter : public QgsTest
     void cleanupTestCase(); // will be called after the last testfunction was executed.
     void testExportObjectToObj();
     void testExportObjectToStl();
+    void testIncompleteBuffers_data();
+    void testIncompleteBuffers();
+    void testInvalidTriangleIndices();
+    void testDegenerateSceneExport();
+    void testExportPointObjects();
     void test3DSceneExporter();
     void test3DSceneExporterBig();
     void test3DSceneExporterFlatTerrain();
@@ -104,6 +111,83 @@ void TestQgs3DExporter::initTestCase()
 void TestQgs3DExporter::cleanupTestCase()
 {
   QgsApplication::exitQgis();
+}
+
+void TestQgs3DExporter::testIncompleteBuffers_data()
+{
+  QTest::addColumn<int>( "coordinateCount" );
+  for ( int count = 0; count <= 11; ++count )
+    QTest::newRow( qPrintable( QString::number( count ) ) ) << count;
+}
+
+void TestQgs3DExporter::testIncompleteBuffers()
+{
+  QFETCH( int, coordinateCount );
+  const QVector<float> coordinates( coordinateCount, 1.0f );
+  const int expectedCoordinateCount = coordinateCount - coordinateCount % 3;
+  Qgs3DExportObject object( u"incomplete"_s );
+  object.setupLine( coordinates );
+  QCOMPARE( object.vertexPosition().size(), expectedCoordinateCount );
+  QCOMPARE( object.indexes().size(), expectedCoordinateCount / 3 );
+
+  object.setupNormalCoordinates( coordinates, QMatrix4x4() );
+  QCOMPARE( object.normals().size(), expectedCoordinateCount );
+  object.setupPoint( coordinates );
+  QCOMPARE( object.vertexPosition().size(), expectedCoordinateCount );
+  QCOMPARE( object.indexes().size(), expectedCoordinateCount / 3 );
+}
+
+void TestQgs3DExporter::testInvalidTriangleIndices()
+{
+  const QVector<float> coordinates = { 0, 0, 0, 1, 0, 0, 0, 1, 0, 99, 99 };
+  const QVector<uint> indices = { 0, 1, 2, 0, 1, 3, 0, 0, 1, 0, 1, std::numeric_limits<uint>::max(), 0, 1 };
+  Qgs3DExportObject object( u"invalid_indices"_s );
+  object.setupTriangle( coordinates, indices, QMatrix4x4() );
+  const QVector<uint> expected = { 0, 1, 2 };
+  QCOMPARE( object.indexes(), expected );
+  QCOMPARE( object.vertexPosition().size(), 9 );
+
+  float minX = 0, minY = 0, minZ = 0, maxX = 0, maxY = 0, maxZ = 0;
+  object.objectBounds( minX, minY, minZ, maxX, maxY, maxZ );
+  QCOMPARE( maxX, 1.0f );
+  QCOMPARE( maxY, 1.0f );
+  QCOMPARE( maxZ, 0.0f );
+
+  for ( Qgis::Export3DSceneFormat format : { Qgis::Export3DSceneFormat::Obj, Qgis::Export3DSceneFormat::StlAscii } )
+  {
+    QString actual;
+    QTextStream stream( &actual );
+    object.saveTo( stream, 1.0f, QVector3D(), format );
+    stream.flush();
+    if ( format == Qgis::Export3DSceneFormat::Obj )
+      QCOMPARE( actual.count( u"\nf "_s ), 1 );
+    else
+      QCOMPARE( actual.count( u"facet normal"_s ), 1 );
+  }
+}
+
+void TestQgs3DExporter::testExportPointObjects()
+{
+  Qgs3DExportObject object( u"points"_s );
+  object.setupPoint( { 1, 2, 3, 4, 5, 6 } );
+  const QVector<uint> expected = { 0, 1 };
+  QCOMPARE( object.indexes(), expected );
+  QCOMPARE( object.type(), Qgs3DExportObject::Points );
+
+  QString actual;
+  QTextStream stream( &actual );
+  object.saveTo( stream, 1.0f, QVector3D() );
+  stream.flush();
+  QVERIFY( actual.contains( u"v 1 2 3\n"_s ) );
+  QVERIFY( actual.contains( u"v 4 5 6\n"_s ) );
+  QVERIFY( actual.contains( u"p -2 -1\n"_s ) );
+
+  object.setupPoint( { 7, 8, 9 } );
+  const QVector<uint> singlePoint = { 0 };
+  QCOMPARE( object.indexes(), singlePoint );
+  object.setupPoint( {} );
+  QVERIFY( object.indexes().isEmpty() );
+  QVERIFY( object.vertexPosition().isEmpty() );
 }
 
 void TestQgs3DExporter::doObjectExport( const Qgis::Export3DSceneFormat &exportFormat )
@@ -662,6 +746,51 @@ void TestQgs3DExporter::test3DSceneExporterInstancedDataDefinedTrs()
 
   delete scene;
   mapSettings.setLayers( {} );
+}
+
+void TestQgs3DExporter::testDegenerateSceneExport()
+{
+  // a scene whose geometry has zero extent must not divide by a zero scale
+  // and write infinite coordinates into the exported file
+  Qgs3DSceneExporter exporter;
+  exporter.setScale( 1.0f );
+
+  Qgs3DExportObject *object = new Qgs3DExportObject( u"degenerate"_s );
+  const QVector<float> positions = { 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f, 5.0f };
+  const QVector<uint> indexes = { 0, 1, 2 };
+  object->setupTriangle( positions, indexes, QMatrix4x4() );
+  exporter.mObjects.append( object );
+
+  const QString name = u"degenerate_scene"_s;
+  QVERIFY( exporter.save( name, QDir::tempPath(), Qgis::Export3DSceneFormat::Obj, 3 ) );
+
+  QFile file( QDir::tempPath() + u"/"_s + name + u".obj"_s );
+  QVERIFY( file.open( QIODevice::ReadOnly | QIODevice::Text ) );
+  const QString content = QString::fromUtf8( file.readAll() );
+  file.close();
+  QFile::remove( file.fileName() );
+
+  QVERIFY( !content.isEmpty() );
+  QVERIFY( !content.contains( u"inf"_s, Qt::CaseInsensitive ) );
+  QVERIFY( !content.contains( u"nan"_s, Qt::CaseInsensitive ) );
+
+  // a zero scene scale falls back to a unit divisor as well
+  Qgs3DSceneExporter zeroScaled;
+  zeroScaled.setScale( 0.0f );
+  Qgs3DExportObject *second = new Qgs3DExportObject( u"unit_scale"_s );
+  second->setupTriangle( positions, indexes, QMatrix4x4() );
+  zeroScaled.mObjects.append( second );
+  const QString name2 = u"unit_scale_scene"_s;
+  QVERIFY( zeroScaled.save( name2, QDir::tempPath(), Qgis::Export3DSceneFormat::Obj, 3 ) );
+
+  QFile file2( QDir::tempPath() + u"/"_s + name2 + u".obj"_s );
+  QVERIFY( file2.open( QIODevice::ReadOnly | QIODevice::Text ) );
+  const QString content2 = QString::fromUtf8( file2.readAll() );
+  file2.close();
+  QFile::remove( file2.fileName() );
+
+  QVERIFY( !content2.contains( u"inf"_s, Qt::CaseInsensitive ) );
+  QVERIFY( !content2.contains( u"nan"_s, Qt::CaseInsensitive ) );
 }
 
 QGSTEST_MAIN( TestQgs3DExporter )

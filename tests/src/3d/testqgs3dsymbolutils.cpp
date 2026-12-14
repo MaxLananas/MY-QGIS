@@ -13,6 +13,9 @@
  *                                                                         *
  ***************************************************************************/
 
+#include <cmath>
+#include <limits>
+
 #include "qgs3d.h"
 #include "qgs3dsymbolutils.h"
 #include "qgsabstract3dsymbol.h"
@@ -24,6 +27,7 @@
 #include "qgslinesymbollayer.h"
 #include "qgsmarkersymbol.h"
 #include "qgsmarkersymbollayer.h"
+#include "qgsmesh3dsymbol.h"
 #include "qgsmetalroughmaterialsettings.h"
 #include "qgsnullmaterialsettings.h"
 #include "qgsphongmaterialsettings.h"
@@ -59,6 +63,10 @@ class TestQgs3DSymbolUtils : public QgsTest
     void testSetVectorSymbolBaseColor();
     void testCopyVectorSymbolMaterial();
     void testCreate3DSymbolFrom2D();
+    void testConvert2DSizeTo3DSceneUnits();
+    void testPreviewIconRejectsNonVectorSymbol();
+    void testCopyVectorSymbolMaterialWithoutMaterial();
+    void testCreate3DSymbolFrom2DWithoutGeometryType();
 };
 
 //runs before all tests
@@ -433,6 +441,70 @@ void TestQgs3DSymbolUtils::testCreate3DSymbolFrom2D()
     QCOMPARE( metalMaterial->averageColor().green(), 35 );
     QCOMPARE( metalMaterial->averageColor().blue(), 35 );
   }
+}
+
+void TestQgs3DSymbolUtils::testConvert2DSizeTo3DSceneUnits()
+{
+  // millimeters: fixed factor of 10 scene units per mm
+  QGSCOMPARENEAR( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( 10.0, Qgis::RenderUnit::Millimeters, Qgis::DistanceUnit::Meters, Qgis::DistanceUnit::Meters ), 100.0, 1e-9 );
+
+  // points: 25.4 mm per inch, 72 points per inch, then the mm factor
+  QGSCOMPARENEAR( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( 10.0, Qgis::RenderUnit::Points, Qgis::DistanceUnit::Meters, Qgis::DistanceUnit::Meters ), 35.2777777, 1e-5 );
+
+  // inches and pixels
+  QGSCOMPARENEAR( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( 10.0, Qgis::RenderUnit::Inches, Qgis::DistanceUnit::Meters, Qgis::DistanceUnit::Meters ), 2540.0, 1e-9 );
+  QGSCOMPARENEAR( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( 10.0, Qgis::RenderUnit::Pixels, Qgis::DistanceUnit::Meters, Qgis::DistanceUnit::Meters ), 26.4583333, 1e-5 );
+
+  // map units go through the 2D to 3D unit conversion
+  QGSCOMPARENEAR( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( 10.0, Qgis::RenderUnit::MapUnits, Qgis::DistanceUnit::Feet, Qgis::DistanceUnit::Meters ), 3.048, 1e-9 );
+  QGSCOMPARENEAR( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( 10.0, Qgis::RenderUnit::MetersInMapUnits, Qgis::DistanceUnit::Feet, Qgis::DistanceUnit::Meters ), 10.0, 1e-9 );
+
+  // percentage is passed through untouched
+  QGSCOMPARENEAR( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( 10.0, Qgis::RenderUnit::Percentage, Qgis::DistanceUnit::Meters, Qgis::DistanceUnit::Meters ), 10.0, 1e-9 );
+
+  // non-positive finite sizes keep their sign, non-finite input becomes 0
+  QGSCOMPARENEAR( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( -5.0, Qgis::RenderUnit::Millimeters, Qgis::DistanceUnit::Meters, Qgis::DistanceUnit::Meters ), -5.0, 1e-9 );
+  QCOMPARE( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( std::numeric_limits<double>::quiet_NaN(), Qgis::RenderUnit::Millimeters, Qgis::DistanceUnit::Meters, Qgis::DistanceUnit::Meters ), 0.0 );
+  QCOMPARE( Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( std::numeric_limits<double>::infinity(), Qgis::RenderUnit::Millimeters, Qgis::DistanceUnit::Meters, Qgis::DistanceUnit::Meters ), 0.0 );
+}
+
+void TestQgs3DSymbolUtils::testPreviewIconRejectsNonVectorSymbol()
+{
+  // only line, point and polygon symbols get a preview icon
+  QgsMesh3DSymbol meshSymbol;
+  const QIcon meshIcon = Qgs3DSymbolUtils::vectorSymbolPreviewIcon( &meshSymbol, QSize( 64, 64 ), QgsScreenProperties(), 1 );
+  QVERIFY( meshIcon.isNull() );
+
+  const QIcon nullIcon = Qgs3DSymbolUtils::vectorSymbolPreviewIcon( nullptr, QSize( 64, 64 ), QgsScreenProperties(), 1 );
+  QVERIFY( nullIcon.isNull() );
+}
+
+void TestQgs3DSymbolUtils::testCopyVectorSymbolMaterialWithoutMaterial()
+{
+  auto withoutMaterial = std::make_unique<QgsLine3DSymbol>();
+  withoutMaterial->setMaterialSettings( nullptr );
+  QVERIFY( !withoutMaterial->materialSettings() );
+
+  auto target = std::make_unique<QgsLine3DSymbol>();
+  QgsSimpleLineMaterialSettings lineMatSettings;
+  lineMatSettings.setAmbient( Qt::red );
+  target->setMaterialSettings( lineMatSettings.clone() );
+
+  // a missing source material must be reported, not dereferenced
+  QVERIFY( !Qgs3DSymbolUtils::copyVectorSymbolMaterial( withoutMaterial.get(), target.get() ) );
+  QVERIFY( target->materialSettings() );
+  QCOMPARE( target->materialSettings()->type(), u"simpleline"_s );
+}
+
+void TestQgs3DSymbolUtils::testCreate3DSymbolFrom2DWithoutGeometryType()
+{
+  auto layerNoGeometry = std::make_unique<QgsVectorLayer>( u"none?crs=EPSG:4326"_s, u"test_no_geometry"_s, u"memory"_s );
+  QVERIFY( layerNoGeometry->isValid() );
+  QCOMPARE( layerNoGeometry->geometryType(), Qgis::GeometryType::Null );
+
+  auto symbol2D = std::make_unique<QgsLineSymbol>();
+  std::unique_ptr<QgsAbstract3DSymbol> symbol3D = Qgs3DSymbolUtils::create3DSymbolFrom2D( layerNoGeometry.get(), symbol2D.get() );
+  QVERIFY( !symbol3D );
 }
 
 QGSTEST_MAIN( TestQgs3DSymbolUtils )

@@ -49,6 +49,7 @@
 #include <QInputDialog>
 #include <QMenu>
 #include <QMessageBox>
+#include <QPointer>
 #include <QProgressDialog>
 #include <QShortcut>
 #include <QString>
@@ -929,6 +930,39 @@ void QgsDualView::viewWillShowContextMenu( QMenu *menu, const QModelIndex &maste
     QAction *copyRawContentAction = menu->addAction( tr( "Copy Raw Value (%1)" ).arg( previewRawValue ) );
     menu->addAction( copyRawContentAction );
     connect( copyRawContentAction, &QAction::triggered, this, [rawValue] { QApplication::clipboard()->setText( rawValue.toString() ); } );
+  }
+
+  // fork addition: copy the selected features' values of the clicked column
+  // as a ready-to-paste SQL IN() clause (handy for PostGIS/DB tooling)
+  QgsVectorLayer *vlSql = mFilterModel->layer();
+  if ( vlSql && !vlSql->selectedFeatureIds().isEmpty() )
+  {
+    // must not default to 0 on an invalid role (non-field column would
+    // silently build the clause for the first field)
+    const QVariant sqlFieldIdxVar = masterIndex.data( static_cast<int>( QgsAttributeTableModel::CustomRole::FieldIndex ) );
+    const int sqlFieldIdx = sqlFieldIdxVar.isValid() ? sqlFieldIdxVar.toInt() : -1;
+    if ( sqlFieldIdx >= 0 && sqlFieldIdx < vlSql->fields().count() )
+    {
+      const QString sqlFieldName = vlSql->fields().at( sqlFieldIdx ).name();
+      QAction *copyInAction = menu->addAction( tr( "Copy Selected as SQL IN() (%1)" ).arg( sqlFieldName ) );
+      const QgsFeatureIds sqlSelectedFids = vlSql->selectedFeatureIds();
+      QPointer<QgsVectorLayer> layerGuard( vlSql );
+      connect( copyInAction, &QAction::triggered, this, [layerGuard, sqlSelectedFids, sqlFieldName, sqlFieldIdx] {
+        if ( !layerGuard )
+          return;
+        QgsFeatureRequest sqlRequest;
+        sqlRequest.setFilterFids( sqlSelectedFids );
+        sqlRequest.setSubsetOfAttributes( QgsAttributeList() << sqlFieldIdx );
+        // only the column value is used — never fetch geometry blobs
+        sqlRequest.setFlags( Qgis::FeatureRequestFlag::NoGeometry );
+        QStringList sqlValues;
+        QgsFeature sqlFeature;
+        QgsFeatureIterator sqlIterator = layerGuard->getFeatures( sqlRequest );
+        while ( sqlIterator.nextFeature( sqlFeature ) )
+          sqlValues << QgsExpression::quotedValue( sqlFeature.attribute( sqlFieldIdx ) );
+        QApplication::clipboard()->setText( u"%1 IN (%2)"_s.arg( QgsExpression::quotedColumnRef( sqlFieldName ), sqlValues.join( ", "_L1 ) ) );
+      } );
+    }
   }
 
   QgsVectorLayer *vl = mFilterModel->layer();

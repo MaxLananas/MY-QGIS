@@ -140,13 +140,16 @@ QgsFeatureList QgsTessellateAlgorithm::processFeature( const QgsFeature &feature
           for ( int i = 0; i < ms->numGeometries(); ++i )
           {
             const std::unique_ptr<QgsPolygon> p( qgsgeometry_cast<QgsPolygon *>( ms->geometryN( i )->segmentize() ) );
+            if ( !p )
+              continue; // skip malformed parts instead of dereferencing null
             t.addPolygon( *p, 0 );
           }
         }
         else
         {
           const std::unique_ptr<QgsPolygon> p( qgsgeometry_cast<QgsPolygon *>( f.geometry().constGet()->segmentize() ) );
-          t.addPolygon( *p, 0 );
+          if ( p )
+            t.addPolygon( *p, 0 );
         }
         QgsGeometry g( t.asMultiPolygon() );
         if ( !g.isEmpty() )

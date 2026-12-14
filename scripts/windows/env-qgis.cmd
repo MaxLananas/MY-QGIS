@@ -1,0 +1,15 @@
+@echo off
+rem Called from a launcher with SETLOCAL; never modify the user's global environment.
+set "QGIS_PREFIX_PATH=%~dp0"
+set "PATH=%~dp0bin;%~dp0lib;%SystemRoot%\System32;%SystemRoot%"
+set "PYTHONHOME=%~dp0bin"
+set "PYTHONPATH=%~dp0python;%~dp0bin\Lib;%~dp0bin\Lib\site-packages"
+set "PYTHONNOUSERSITE=1"
+set "QT_PLUGIN_PATH=%~dp0bin\Qt6\plugins"
+set "QML2_IMPORT_PATH=%~dp0bin\Qt6\qml;%~dp0qml"
+set "QML_IMPORT_PATH=%QML2_IMPORT_PATH%"
+set "GDAL_DATA=%~dp0share\gdal"
+set "PROJ_DATA=%~dp0share\proj"
+set "GDAL_DRIVER_PATH="
+set "QT_QPA_PLATFORM_PLUGIN_PATH=%~dp0bin\Qt6\plugins\platforms"
+set "QT_QPA_PLATFORM="

@@ -28,12 +28,14 @@
 
 #include <QString>
 #include <QTimer>
+#include <QWindow>
 #include <Qt3DCore/QAspectEngine>
 #include <Qt3DCore/QCoreAspect>
 #include <Qt3DInput/QInputAspect>
 #include <Qt3DInput/QInputSettings>
 #include <Qt3DLogic/QFrameAction>
 #include <Qt3DLogic/QLogicAspect>
+#include <Qt3DRender/QCamera>
 #include <Qt3DRender/QRenderAspect>
 #include <Qt3DRender/QRenderSettings>
 

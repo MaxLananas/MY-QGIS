@@ -15,6 +15,8 @@
 
 #include "qgscamerapose.h"
 
+#include <cmath>
+
 #include "qgs3dutils.h"
 
 #include <QDomDocument>
@@ -40,11 +42,15 @@ void QgsCameraPose::readXml( const QDomElement &elem )
   const double x = elem.attribute( u"x"_s ).toDouble();
   const double y = elem.attribute( u"y"_s ).toDouble();
   const double z = elem.attribute( u"z"_s ).toDouble();
-  mCenterPoint = QgsVector3D( x, y, z );
+  // go through the setters so hand-edited project files cannot inject
+  // non-finite values or break the documented value ranges
+  setCenterPoint( QgsVector3D( x, y, z ) );
+  setDistanceFromCenterPoint( elem.attribute( u"dist"_s ).toFloat() );
+  setPitchAngle( elem.attribute( u"pitch"_s ).toFloat() );
 
-  mDistanceFromCenterPoint = elem.attribute( u"dist"_s ).toFloat();
-  mPitchAngle = elem.attribute( u"pitch"_s ).toFloat();
-  mHeadingAngle = elem.attribute( u"heading"_s ).toFloat();
+  const float heading = elem.attribute( u"heading"_s ).toFloat();
+  if ( std::isfinite( heading ) )
+    mHeadingAngle = heading;
 }
 
 void QgsCameraPose::setCenterPoint( const QgsVector3D &point )
@@ -58,13 +64,21 @@ void QgsCameraPose::setCenterPoint( const QgsVector3D &point )
 
 void QgsCameraPose::setDistanceFromCenterPoint( float distance )
 {
-  mDistanceFromCenterPoint = std::max( distance, 10.0f );
+  // something went horribly wrong. Prevent further errors
+  if ( !std::isfinite( distance ) )
+    qWarning() << "Not updating camera distance: it must be a finite number!";
+  else
+    mDistanceFromCenterPoint = std::max( distance, 10.0f );
 }
 
 void QgsCameraPose::setPitchAngle( float pitch )
 {
-  // prevent going over the head
-  mPitchAngle = std::clamp( pitch, 0.0f, 180.0f );
+  // prevent going over the head; NaN comparisons are always false, so it would
+  // otherwise slip straight through std::clamp
+  if ( !std::isfinite( pitch ) )
+    qWarning() << "Not updating camera pitch: it must be a finite number!";
+  else
+    mPitchAngle = std::clamp( pitch, 0.0f, 180.0f );
 }
 
 void QgsCameraPose::updateCamera( Qt3DRender::QCamera *camera )

@@ -52,7 +52,7 @@
           <string>Move up</string>
          </property>
          <property name="icon">
-          <iconset resource="../../../images/images.qrc">
+          <iconset resource="../../../../images/images.qrc">
            <normaloff>:/images/themes/default/mActionArrowUp.svg</normaloff>:/images/themes/default/mActionArrowUp.svg</iconset>
          </property>
         </widget>
@@ -69,7 +69,7 @@
           <string>Move down</string>
          </property>
          <property name="icon">
-          <iconset resource="../../../images/images.qrc">
+          <iconset resource="../../../../images/images.qrc">
            <normaloff>:/images/themes/default/mActionArrowDown.svg</normaloff>:/images/themes/default/mActionArrowDown.svg</iconset>
          </property>
         </widget>
@@ -116,8 +116,8 @@
   </layout>
  </widget>
  <resources>
-  <include location="../../../images/images.qrc"/>
-  <include location="../../../images/images.qrc"/>
+  <include location="../../../../images/images.qrc"/>
+  <include location="../../../../images/images.qrc"/>
  </resources>
  <connections/>
 </ui>

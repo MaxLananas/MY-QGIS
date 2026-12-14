@@ -54,8 +54,8 @@ class _3D_EXPORT Qgs3DAnimationSettings
 
     typedef QVector<Keyframe> Keyframes;
 
-    //! Configures keyframes of the animation. It is expected that the keyframes are ordered according to their time.
-    void setKeyframes( const Keyframes &keyframes ) { mKeyframes = keyframes; }
+    //! Configures keyframes of the animation. Keyframes are sorted by their time so that interpolation is well defined.
+    void setKeyframes( const Keyframes &keyframes );
     //! Returns keyframes of the animation
     Keyframes keyFrames() const { return mKeyframes; }
 

@@ -15,6 +15,8 @@
 
 #include "qgstiledscenelayer3drenderer.h"
 
+#include <cmath>
+
 #include "qgs3dmapsettings.h"
 #include "qgstiledscenechunkloader_p.h"
 #include "qgstiledsceneindex.h"
@@ -96,7 +98,8 @@ void QgsTiledSceneLayer3DRenderer::readXml( const QDomElement &elem, const QgsRe
   mLayerRef = QgsMapLayerRef( elem.attribute( u"layer"_s ) );
 
   mShowBoundingBoxes = elem.attribute( u"show-bounding-boxes"_s, u"0"_s ).toInt();
-  mMaximumScreenError = elem.attribute( u"max-screen-error"_s, u"16.0"_s ).toDouble();
+  const double maximumScreenError = elem.attribute( u"max-screen-error"_s, u"16.0"_s ).toDouble();
+  mMaximumScreenError = ( std::isfinite( maximumScreenError ) && maximumScreenError > 0.0 ) ? maximumScreenError : 16.0;
 }
 
 void QgsTiledSceneLayer3DRenderer::resolveReferences( const QgsProject &project )

@@ -15,6 +15,8 @@
 
 #include "qgsbloomsettings.h"
 
+#include <cmath>
+
 #include "qgsreadwritecontext.h"
 
 #include <QDomDocument>
@@ -42,8 +44,16 @@ QgsBloomSettings &QgsBloomSettings::operator=( QgsBloomSettings const &rhs )
 void QgsBloomSettings::readXml( const QDomElement &element, const QgsReadWriteContext & )
 {
   mEnabled = static_cast< bool >( element.attribute( u"enabled"_s, u"0"_s ).toInt() );
+
+  // non-finite or out-of-range values would flow straight into the bloom
+  // shader uniforms, so fall back to the documented defaults instead
   mIntensity = element.attribute( u"intensity"_s, u"0.05"_s ).toDouble();
+  if ( !std::isfinite( mIntensity ) || mIntensity < 0 )
+    mIntensity = 0.05;
+
   mRadius = element.attribute( u"radius"_s, u"0.005"_s ).toDouble();
+  if ( !std::isfinite( mRadius ) || mRadius <= 0 )
+    mRadius = 0.005;
 }
 
 void QgsBloomSettings::writeXml( QDomElement &element, const QgsReadWriteContext & ) const

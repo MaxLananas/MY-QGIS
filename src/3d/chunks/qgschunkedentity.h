@@ -32,7 +32,6 @@
 
 #include <QFuture>
 #include <QMatrix4x4>
-#include <QTime>
 
 #define SIP_NO_FILE
 
@@ -165,7 +164,6 @@ class QgsChunkedEntity : public Qgs3DMapSceneEntity
 
     // TODO: max. length for loading queue
 
-    QTime mCurrentTime;
 
     //! Entity that shows bounding boxes of active chunks (NULLPTR if not enabled)
     QgsChunkBoundsEntity *mBboxesEntity = nullptr;

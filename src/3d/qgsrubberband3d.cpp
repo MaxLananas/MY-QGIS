@@ -190,6 +190,10 @@ void QgsRubberBand3D::removePoint( int index )
   if ( QgsPolygon *polygon = qgsgeometry_cast<QgsPolygon *>( mGeometry.get() ) )
   {
     QgsLineString *lineString = qgsgeometry_cast<QgsLineString *>( polygon->exteriorRing() );
+    if ( !lineString )
+    {
+      return;
+    }
     const int vertexIndex = index < 0 ? lineString->numPoints() - 1 + index : index;
     lineString->deleteVertex( QgsVertexId( 0, 0, vertexIndex ) );
 
@@ -285,10 +289,15 @@ void QgsRubberBand3D::setColor( const QColor color )
   }
   updateMarkerMaterial();
 
-  if ( mGeometryType == Qgis::GeometryType::Polygon )
+  if ( mGeometryType == Qgis::GeometryType::Polygon && mPolygonEntity )
   {
     if ( mPolygonMaterial )
+    {
       mPolygonEntity->removeComponent( mPolygonMaterial );
+      mPolygonMaterial->setParent( static_cast<Qt3DCore::QEntity *>( nullptr ) );
+      mPolygonMaterial->deleteLater();
+      mPolygonMaterial = nullptr;
+    }
 
     if ( mPolygonFillEnabled )
     {
@@ -397,8 +406,17 @@ void QgsRubberBand3D::addPoint( const QgsPoint &pt )
   if ( QgsPolygon *polygon = qgsgeometry_cast<QgsPolygon *>( mGeometry.get() ) )
   {
     QgsLineString *exteriorRing = qgsgeometry_cast<QgsLineString *>( polygon->exteriorRing() );
-    const int lastVertexIndex = exteriorRing->numPoints() - 1;
-    exteriorRing->insertVertex( QgsVertexId( 0, 0, lastVertexIndex ), pt );
+    if ( !exteriorRing )
+    {
+      // an empty polygon has no exterior ring: restart as a plain line,
+      // which is promoted back to a polygon once enough vertices exist
+      mGeometry.set( new QgsLineString( QVector<QgsPoint> { pt } ) );
+    }
+    else
+    {
+      const int lastVertexIndex = exteriorRing->numPoints() - 1;
+      exteriorRing->insertVertex( QgsVertexId( 0, 0, lastVertexIndex ), pt );
+    }
   }
   else if ( QgsLineString *lineString = qgsgeometry_cast<QgsLineString *>( mGeometry.get() ) )
   {
@@ -440,6 +458,10 @@ void QgsRubberBand3D::moveLastPoint( const QgsPoint &pt )
   if ( QgsPolygon *polygon = qgsgeometry_cast<QgsPolygon *>( mGeometry.get() ) )
   {
     QgsLineString *lineString = qgsgeometry_cast<QgsLineString *>( polygon->exteriorRing() );
+    if ( !lineString )
+    {
+      return;
+    }
     const int lastVertexIndex = lineString->numPoints() - 2;
     lineString->moveVertex( QgsVertexId( 0, 0, lastVertexIndex ), pt );
   }
@@ -467,10 +489,18 @@ void QgsRubberBand3D::updateGeometry()
   lineData.init( Qgis::AltitudeClamping::Absolute, Qgis::AltitudeBinding::Vertex, 0, Qgs3DRenderContext::fromMapSettings( mMapSettings ), dataOrigin );
   if ( const QgsPolygon *polygon = qgsgeometry_cast<const QgsPolygon *>( mGeometry.constGet() ) )
   {
-    std::unique_ptr< QgsLineString > lineString( qgsgeometry_cast<QgsLineString *>( polygon->exteriorRing()->clone() ) );
-    const int lastVertexIndex = lineString->numPoints() - 1;
-    lineString->deleteVertex( QgsVertexId( 0, 0, lastVertexIndex ) );
-    lineData.addLineString( *lineString, 0, true );
+    if ( const QgsCurve *exteriorRing = polygon->exteriorRing() )
+    {
+      // exteriorRing() yields a QgsCurve*: clone and cast so that empty or
+      // curved rings cannot crash the outline update
+      std::unique_ptr< QgsLineString > lineString( qgsgeometry_cast<QgsLineString *>( exteriorRing->clone() ) );
+      if ( lineString )
+      {
+        const int lastVertexIndex = lineString->numPoints() - 1;
+        lineString->deleteVertex( QgsVertexId( 0, 0, lastVertexIndex ) );
+        lineData.addLineString( *lineString, 0, true );
+      }
+    }
   }
   else if ( const QgsLineString *lineString = qgsgeometry_cast<const QgsLineString *>( mGeometry.constGet() ) )
   {
@@ -478,7 +508,9 @@ void QgsRubberBand3D::updateGeometry()
   }
 
 
-  if ( mEdgesEnabled && ( mGeometryType == Qgis::GeometryType::Line || mGeometryType == Qgis::GeometryType::Polygon ) )
+  // mPointAAttribute is only created for line/polygon bands: guard the case
+  // where setGeometry() switched a point band to a line geometry
+  if ( mEdgesEnabled && mPointAAttribute && ( mGeometryType == Qgis::GeometryType::Line || mGeometryType == Qgis::GeometryType::Polygon ) )
   {
     mPointAAttribute->buffer()->setData( lineData.createPointABuffer() );
     mPointBAttribute->buffer()->setData( lineData.createPointBBuffer() );
@@ -503,9 +535,10 @@ void QgsRubberBand3D::updateGeometry()
   mMarkerGeometryRenderer->setInstanceCount( lineData.vertices.count() );
   mMarkerTransform->setGeoTranslation( dataOrigin );
 
-  if ( mGeometryType == Qgis::GeometryType::Polygon )
+  if ( mGeometryType == Qgis::GeometryType::Polygon && mPolygonGeometry )
   {
-    if ( const QgsPolygon *polygon = qgsgeometry_cast<const QgsPolygon *>( mGeometry.constGet() ) )
+    const QgsPolygon *polygon = qgsgeometry_cast<const QgsPolygon *>( mGeometry.constGet() );
+    if ( polygon && polygon->exteriorRing() )
     {
       QgsTessellator tessellator;
       tessellator.setOrigin( mMapSettings->origin() );
@@ -527,6 +560,7 @@ void QgsRubberBand3D::updateGeometry()
     }
     else
     {
+      // no usable polygon (empty ring or a line geometry on a polygon band)
       mPolygonGeometry->setVertexBufferData( QByteArray(), 0, QVector<QgsFeatureId>(), QVector<uint>() );
       mPolygonGeometry->setIndexBufferData( QByteArray(), 0 );
     }

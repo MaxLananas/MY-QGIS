@@ -95,7 +95,7 @@ bool QgsMetalRoughMaterial3DHandler::updatePreviewScene( Qt3DCore::QEntity *scen
   const QgsMetalRoughMaterialSettings *metalRoughSettings = qgis::down_cast< const QgsMetalRoughMaterialSettings * >( settings );
 
   QgsMetalRoughMaterial *material = sceneRoot->findChild<QgsMetalRoughMaterial *>();
-  if ( material->objectName() != "metalRoughMaterial"_L1 )
+  if ( !material || material->objectName() != "metalRoughMaterial"_L1 )
     return false;
 
   applySettingsToMaterial( metalRoughSettings, material, context );

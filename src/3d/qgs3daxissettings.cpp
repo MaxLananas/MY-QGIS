@@ -15,6 +15,8 @@
 
 #include "qgs3daxissettings.h"
 
+#include <cmath>
+
 #include "qgsreadwritecontext.h"
 
 #include <QDomDocument>
@@ -43,7 +45,14 @@ void Qgs3DAxisSettings::readXml( const QDomElement &element, const QgsReadWriteC
 {
   QString sizeStr = element.attribute( u"defaultViewportSize"_s );
   if ( !sizeStr.isEmpty() )
-    mDefaultViewportSize = sizeStr.toInt();
+  {
+    bool ok = false;
+    const int viewportSize = sizeStr.toInt( &ok );
+    // ignore unparsable or non-positive sizes so the default layout survives
+    // hostile attributes
+    if ( ok && viewportSize > 0 )
+      mDefaultViewportSize = viewportSize;
+  }
 
   double minViewportRatio = 0.0;
   double maxViewportRatio = 0.0;
@@ -55,10 +64,11 @@ void Qgs3DAxisSettings::readXml( const QDomElement &element, const QgsReadWriteC
   if ( !sizeStr.isEmpty() && sizeStr.toDouble() != 0.0 )
     maxViewportRatio = sizeStr.toDouble();
 
-  if ( maxViewportRatio > 0.0 )
+  // non-finite ratios would collapse the axis widget layout
+  if ( std::isfinite( maxViewportRatio ) && maxViewportRatio > 0.0 )
     mMaxViewportRatio = maxViewportRatio;
 
-  if ( minViewportRatio > 0.0 && mMaxViewportRatio > minViewportRatio )
+  if ( std::isfinite( minViewportRatio ) && minViewportRatio > 0.0 && mMaxViewportRatio > minViewportRatio )
     mMinViewportRatio = minViewportRatio;
 
   const QString modeStr = element.attribute( u"mode"_s );

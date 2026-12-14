@@ -15,6 +15,8 @@
 
 #include "qgs3dsceneexporter.h"
 
+#include <cmath>
+
 #include "qgs3dexportobject.h"
 #include "qgs3dmapsettings.h"
 #include "qgs3dutils.h"
@@ -944,6 +946,13 @@ bool Qgs3DSceneExporter::saveStl( QString sceneName, QString sceneFolderPath, in
 
 void Qgs3DSceneExporter::getSceneCenterAndScale( QVector3D &center, float &scale ) const
 {
+  if ( mObjects.isEmpty() )
+  {
+    center = QVector3D();
+    scale = 1.0f;
+    return;
+  }
+
   const float minFloat = std::numeric_limits<float>::lowest();
   const float maxfloat = std::numeric_limits<float>::max();
 
@@ -966,7 +975,10 @@ void Qgs3DSceneExporter::getSceneCenterAndScale( QVector3D &center, float &scale
   center.setY( ( minY + maxY ) / 2.0f );
   center.setZ( ( minZ + maxZ ) / 2.0f );
 
-  scale = std::max( diffX, std::max( diffY, diffZ ) ) / mScale;
+  // a degenerate scene (zero extent) or a non-positive scale would produce a
+  // zero divisor, writing infinite coordinates into the exported file
+  const float extent = std::max( diffX, std::max( diffY, diffZ ) );
+  scale = ( std::isfinite( extent ) && extent > 0.0f && std::isfinite( mScale ) && mScale > 0.0f ) ? extent / mScale : 1.0f;
 }
 
 QString Qgs3DSceneExporter::getObjectName( const QString &name )

@@ -183,6 +183,11 @@ void QgsCategorized3DRenderer::setSourceColorRamp( QgsColorRamp *ramp )
 void QgsCategorized3DRenderer::updateColorRamp( QgsColorRamp *ramp )
 {
   setSourceColorRamp( ramp );
+  if ( !mSourceColorRamp )
+  {
+    return;
+  }
+
   const double num = static_cast<double>( mCategories.count() - 1 );
   double count = 0.;
 
@@ -196,7 +201,9 @@ void QgsCategorized3DRenderer::updateColorRamp( QgsColorRamp *ramp )
 
   for ( const Qgs3DRendererCategory &cat : mCategories )
   {
-    Qgs3DSymbolUtils::setVectorSymbolBaseColor( cat.symbol(), mSourceColorRamp->color( count / num ) );
+    // A single category must map to the start of the ramp, not to 0/0
+    const double position = num > 0. ? count / num : 0.;
+    Qgs3DSymbolUtils::setVectorSymbolBaseColor( cat.symbol(), mSourceColorRamp->color( position ) );
     count += 1.;
   }
 }
@@ -269,8 +276,10 @@ bool QgsCategorized3DRenderer::moveCategory( int from, int to )
 void QgsCategorized3DRenderer::sortByValue( Qt::SortOrder order )
 {
   std::sort( mCategories.begin(), mCategories.end(), [order]( const Qgs3DRendererCategory &cat1, const Qgs3DRendererCategory &cat2 ) {
-    bool less = qgsVariantLessThan( cat1.value(), cat2.value() );
-    return ( order == Qt::AscendingOrder ) ? less : !less;
+    if ( order == Qt::AscendingOrder )
+      return qgsVariantLessThan( cat1.value(), cat2.value() );
+    // Swapped operands keep the strict weak ordering for equal values
+    return qgsVariantLessThan( cat2.value(), cat1.value() );
   } );
 }
 
@@ -293,10 +302,13 @@ void QgsCategorized3DRenderer::writeXml( QDomElement &elem, const QgsReadWriteCo
       catElem.appendChild( valueElem );
       catElem.setAttribute( u"render"_s, category.renderState() ? 1 : 0 );
 
-      QDomElement symbolElem = doc.createElement( u"symbol"_s );
-      symbolElem.setAttribute( u"type"_s, category.symbol()->type() );
-      category.symbol()->writeXml( symbolElem, context );
-      catElem.appendChild( symbolElem );
+      if ( category.symbol() )
+      {
+        QDomElement symbolElem = doc.createElement( u"symbol"_s );
+        symbolElem.setAttribute( u"type"_s, category.symbol()->type() );
+        category.symbol()->writeXml( symbolElem, context );
+        catElem.appendChild( symbolElem );
+      }
 
       catsElem.appendChild( catElem );
     }
@@ -326,6 +338,9 @@ void QgsCategorized3DRenderer::readXml( const QDomElement &elem, const QgsReadWr
 
   mAttributeName = elem.attribute( u"attribute"_s );
 
+  // replace any previously loaded state instead of appending to it
+  mCategories.clear();
+
   // load categories
   QDomElement catsElem = elem.firstChildElement( u"categories"_s );
   if ( !catsElem.isNull() )
@@ -336,7 +351,7 @@ void QgsCategorized3DRenderer::readXml( const QDomElement &elem, const QgsReadWr
       if ( catElem.tagName() == "category"_L1 )
       {
         const QVariant value = QgsXmlUtils::readVariant( catElem.firstChildElement( u"Option"_s ) );
-        const bool render = static_cast<bool>( catElem.attribute( u"render"_s, u"0"_s ).toInt() );
+        const bool render = static_cast<bool>( catElem.attribute( u"render"_s, u"1"_s ).toInt() );
 
         std::unique_ptr<QgsAbstract3DSymbol> symbol;
         QDomElement symbolElem = catElem.firstChildElement( u"symbol"_s );
@@ -386,7 +401,6 @@ Qgs3DCategoryList QgsCategorized3DRenderer::createCategories( const QList<QVaria
 
   if ( layer && !attributeName.isNull() )
   {
-    const QgsFields fields = layer->fields();
     for ( const QVariant &value : vals )
     {
       if ( !QgsVariantUtils::isNull( value ) )

@@ -19,6 +19,8 @@
 
 #include "qgisapp.h"
 #include "qgsapplication.h"
+#include "qgshelp.h"
+#include "qgsmessagelog.h"
 #include "qgspluginmanager.h"
 #include "qgssettings.h"
 #include "qgssettingsentryimpl.h"
@@ -48,6 +50,19 @@ void QgsWelcomeScreenController::openProject( const QString &path )
 {
   // QTimer needed to prevent crashes when the Item bound to the calling function is deleted by the ListView
   QTimer::singleShot( 1, this, [path]() { QgisApp::instance()->openProject( path ); } );
+}
+
+void QgsWelcomeScreenController::openProjectDialog()
+{
+  // QTimer needed to prevent crashes when the Item bound to the calling function is deleted by the ListView
+  // (and to let the welcome screen hide before the modal dialog opens)
+  // QgsApp's slots are private: the string-based QMetaObject::invokeMethod is
+  // REQUIRED here (it goes through the meta-object, bypassing access control),
+  // so a rename is not compile-checked — verify the call actually dispatched
+  QTimer::singleShot( 1, this, []() {
+    if ( !QMetaObject::invokeMethod( QgisApp::instance(), "fileOpen" ) )
+      QgsMessageLog::logMessage( u"welcome screen: fileOpen slot not found on QgisApp — Qt version mismatch?"_s, u"Welcome screen"_s, Qgis::MessageLevel::Warning );
+  } );
 }
 
 void QgsWelcomeScreenController::createBlankProject()
@@ -118,9 +133,33 @@ void QgsWelcomeScreenController::forwardDrop( const QString &text, const QString
   QgisApp::instance()->dropEvent( &dropEvent );
 }
 
+void QgsWelcomeScreenController::openUserManual()
+{
+  // QTimer needed to prevent crashes when the Item bound to the calling function is deleted by the ListView
+  QTimer::singleShot( 1, this, []() { QgsHelp::openHelp( u"index.html"_s ); } );
+}
+
+void QgsWelcomeScreenController::openKeyboardShortcuts()
+{
+  // QTimer needed to prevent crashes when the Item bound to the calling function is deleted by the ListView
+  QTimer::singleShot( 1, this, []() {
+    if ( !QMetaObject::invokeMethod( QgisApp::instance(), "configureShortcuts" ) )
+      QgsMessageLog::logMessage( u"welcome screen: configureShortcuts slot not found on QgisApp — Qt version mismatch?"_s, u"Welcome screen"_s, Qgis::MessageLevel::Warning );
+  } );
+}
+
+void QgsWelcomeScreenController::reportIssue()
+{
+  // QTimer needed to prevent crashes when the Item bound to the calling function is deleted by the ListView
+  QTimer::singleShot( 1, this, []() { QgisApp::instance()->openURL( u"https://qgis.org/resources/support/bug-reporting/"_s, false ); } );
+}
+
 
 const QgsSettingsEntryBool *QgsWelcomeScreen::settingsCheckVersion
   = new QgsSettingsEntryBool( u"check-version"_s, QgsSettingsTree::sTreeApp, true, u"Whether the welcome screen should check for a newer QGIS version online"_s );
+
+const QgsSettingsEntryBool *QgsWelcomeScreen::settingsFirstRunGuideDone
+  = new QgsSettingsEntryBool( u"first-run-guide-done"_s, QgsSettingsTree::sTreeApp, false, u"Whether the welcome screen first-run getting started guide has been shown already"_s );
 
 QgsWelcomeScreen::QgsWelcomeScreen( bool skipVersionCheck, QWidget *parent )
   : QQuickWidget( parent )
@@ -147,6 +186,7 @@ QgsWelcomeScreen::QgsWelcomeScreen( bool skipVersionCheck, QWidget *parent )
   rootContext()->setContextProperty( u"newsFeedParser"_s, mNewsFeedParser );
   rootContext()->setContextProperty( u"newsFeedModel"_s, mNewsFeedModel );
   rootContext()->setContextProperty( u"welcomeScreenController"_s, mWelcomeScreenController );
+  rootContext()->setContextProperty( u"firstRunGuide"_s, !settingsFirstRunGuideDone->value() );
 
   setResizeMode( QQuickWidget::ResizeMode::SizeRootObjectToView );
 
@@ -203,6 +243,14 @@ void QgsWelcomeScreen::showScene()
   show();
   setFocus( Qt::OtherFocusReason );
   emit mWelcomeScreenController->welcomeScreenShown();
+
+  // The first-run getting started guide is only highlighted on the very
+  // first launch: from the next startup on, the welcome screen opens on
+  // the recent projects or templates tab as usual.
+  if ( !settingsFirstRunGuideDone->value() )
+  {
+    settingsFirstRunGuideDone->setValue( true );
+  }
 }
 
 void QgsWelcomeScreen::hideScene()

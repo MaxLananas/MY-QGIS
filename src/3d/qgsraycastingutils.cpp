@@ -15,6 +15,10 @@
 
 #include "qgsraycastingutils.h"
 
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
 #include "qgsaabb.h"
 #include "qgslogger.h"
 #include "qgsray3d.h"
@@ -82,24 +86,24 @@ namespace QgsRayCastingUtils
     const QVector3D n = QVector3D::crossProduct( ab, ac );
     const float d = QVector3D::dotProduct( qp, n );
 
-    if ( d <= 0.0f || std::isnan( d ) )
+    if ( d <= 0.0f || !std::isfinite( d ) )
       return false;
 
     const QVector3D ap = ray.origin() - a;
     t = QVector3D::dotProduct( ap, n );
 
-    if ( t < 0.0f || t > d )
+    if ( !std::isfinite( t ) || t < 0.0f || t > d )
       return false;
 
     const QVector3D e = QVector3D::crossProduct( qp, ap );
     uvw.setY( QVector3D::dotProduct( ac, e ) );
 
-    if ( uvw.y() < 0.0f || uvw.y() > d )
+    if ( !std::isfinite( uvw.y() ) || uvw.y() < 0.0f || uvw.y() > d )
       return false;
 
     uvw.setZ( -QVector3D::dotProduct( ab, e ) );
 
-    if ( uvw.z() < 0.0f || uvw.y() + uvw.z() > d )
+    if ( !std::isfinite( uvw.z() ) || uvw.z() < 0.0f || uvw.y() + uvw.z() > d )
       return false;
 
     const float ood = 1.0f / d;
@@ -111,8 +115,19 @@ namespace QgsRayCastingUtils
     return true;
   }
 
+  // Validate the last element using division, so hostile counts/strides cannot
+  // overflow an offset calculation before it has been checked against the buffer.
+  static bool bufferRangeIsValid( qsizetype size, quint64 offset, quint64 stride, quint64 elementSize, quint64 count )
+  {
+    const quint64 bufferSize = static_cast<quint64>( size );
+    return count > 0 && stride >= elementSize && offset <= bufferSize && elementSize <= bufferSize - offset && count - 1 <= ( bufferSize - offset - elementSize ) / stride;
+  }
+
   bool rayMeshIntersection( Qt3DRender::QGeometryRenderer *geometryRenderer, const QgsRay3D &r, float maxDist, const QMatrix4x4 &worldTransform, QVector3D &intPt, int &triangleIndex )
   {
+    if ( !geometryRenderer || !geometryRenderer->geometry() )
+      return false;
+
     if ( geometryRenderer->primitiveType() != Qt3DRender::QGeometryRenderer::Triangles )
     {
       QgsDebugError( QString( "Unsupported primitive type for intersection: " ).arg( geometryRenderer->primitiveType() ) );
@@ -134,6 +149,8 @@ namespace QgsRayCastingUtils
     Qt3DCore::QAttribute *indexAttr = nullptr;
     for ( Qt3DCore::QAttribute *attr : geometry->attributes() )
     {
+      if ( !attr )
+        continue;
       if ( attr->name() == Qt3DCore::QAttribute::defaultPositionAttributeName() )
       {
         positionAttr = attr;
@@ -144,7 +161,7 @@ namespace QgsRayCastingUtils
       }
     }
 
-    if ( !positionAttr )
+    if ( !positionAttr || !positionAttr->buffer() )
     {
       QgsDebugError( "Could not find position attribute!" );
       return false;
@@ -157,91 +174,95 @@ namespace QgsRayCastingUtils
     }
 
     const QByteArray vertexBuf = positionAttr->buffer()->data();
-    const char *vertexPtr = vertexBuf.constData();
-    vertexPtr += positionAttr->byteOffset();
-    int vertexByteStride = positionAttr->byteStride() == 0 ? 3 * sizeof( float ) : positionAttr->byteStride();
+    constexpr qsizetype positionSize = 3 * sizeof( float );
+    const qsizetype vertexByteStride = positionAttr->byteStride() == 0 ? positionSize : positionAttr->byteStride();
+    if ( !bufferRangeIsValid( vertexBuf.size(), positionAttr->byteOffset(), vertexByteStride, positionSize, positionAttr->count() ) )
+      return false;
+    const char *vertexPtr = vertexBuf.constData() + positionAttr->byteOffset();
 
-    const uchar *indexPtrUChar = nullptr;
-    const ushort *indexPtrUShort = nullptr;
-    const uint *indexPtrUInt = nullptr;
+    // Keep the byte array alive throughout the reads and use memcpy below:
+    // Qt3D offsets do not necessarily satisfy the alignment of float/ushort/uint.
+    QByteArray indexBuf;
+    const char *indexPtr = nullptr;
+    qsizetype indexSize = 0;
+    int indexType = Qt3DCore::QAttribute::UnsignedInt;
     if ( indexAttr )
     {
-      if ( indexAttr->byteStride() != 0 || indexAttr->vertexSize() != 1 )
+      if ( !indexAttr->buffer() || indexAttr->byteStride() != 0 || indexAttr->vertexSize() != 1 )
       {
         QgsDebugError( QString( "Unsupported index attribute: stride %1, vertex size %2" ).arg( indexAttr->byteStride() ).arg( indexAttr->vertexSize() ) );
         return false;
       }
-
-      const QByteArray indexBuf = indexAttr->buffer()->data();
-      if ( indexAttr->vertexBaseType() == Qt3DCore::QAttribute::UnsignedByte )
+      indexType = indexAttr->vertexBaseType();
+      switch ( indexType )
       {
-        indexPtrUChar = reinterpret_cast<const uchar *>( indexBuf.constData() + indexAttr->byteOffset() );
+        case Qt3DCore::QAttribute::UnsignedByte:
+          indexSize = sizeof( uchar );
+          break;
+        case Qt3DCore::QAttribute::UnsignedShort:
+          indexSize = sizeof( ushort );
+          break;
+        case Qt3DCore::QAttribute::UnsignedInt:
+          indexSize = sizeof( uint );
+          break;
+        default:
+          QgsDebugError( QString( "Unsupported index attribute: base type %1" ).arg( indexType ) );
+          return false;
       }
-      else if ( indexAttr->vertexBaseType() == Qt3DCore::QAttribute::UnsignedShort )
-      {
-        indexPtrUShort = reinterpret_cast<const ushort *>( indexBuf.constData() + indexAttr->byteOffset() );
-      }
-      else if ( indexAttr->vertexBaseType() == Qt3DCore::QAttribute::UnsignedInt )
-      {
-        indexPtrUInt = reinterpret_cast<const uint *>( indexBuf.constData() + indexAttr->byteOffset() );
-      }
-      else
-      {
-        QgsDebugError( QString( "Unsupported index attribute: base type %1" ).arg( indexAttr->vertexBaseType() ) );
+      indexBuf = indexAttr->buffer()->data();
+      if ( !bufferRangeIsValid( indexBuf.size(), indexAttr->byteOffset(), indexSize, indexSize, indexAttr->count() ) )
         return false;
-      }
+      indexPtr = indexBuf.constData() + indexAttr->byteOffset();
     }
 
-    int vertexCount = geometryRenderer->vertexCount();
-    if ( vertexCount == 0 && indexAttr )
-    {
-      vertexCount = indexAttr->count();
-    }
+    qsizetype vertexCount = geometryRenderer->vertexCount();
+    if ( vertexCount < 0 )
+      return false;
     if ( vertexCount == 0 )
-    {
-      vertexCount = positionAttr->count();
-    }
+      vertexCount = indexAttr ? indexAttr->count() : positionAttr->count();
+    if ( static_cast<quint64>( vertexCount ) > ( indexAttr ? indexAttr->count() : positionAttr->count() ) )
+      return false;
+
+    const auto readIndex = [&]( qsizetype index ) -> uint {
+      const char *ptr = indexPtr + index * indexSize;
+      switch ( indexType )
+      {
+        case Qt3DCore::QAttribute::UnsignedByte:
+          return static_cast<uchar>( *ptr );
+        case Qt3DCore::QAttribute::UnsignedShort:
+        {
+          ushort value;
+          std::memcpy( &value, ptr, sizeof( value ) );
+          return value;
+        }
+        default:
+        {
+          uint value;
+          std::memcpy( &value, ptr, sizeof( value ) );
+          return value;
+        }
+      }
+    };
+    const auto readVertex = [&]( uint index ) -> QVector3D {
+      float coordinates[3];
+      std::memcpy( coordinates, vertexPtr + static_cast<qsizetype>( index ) * vertexByteStride, sizeof( coordinates ) );
+      return QVector3D( coordinates[0], coordinates[1], coordinates[2] );
+    };
 
     QVector3D intersectionPt, minIntersectionPt;
     float minDistance = -1;
 
-    for ( int i = 0; i < vertexCount; i += 3 )
+    for ( qsizetype i = 0; i + 2 < vertexCount; i += 3 )
     {
-      int v0index = 0, v1index = 0, v2index = 0;
-      if ( !indexAttr )
-      {
-        v0index = i;
-        v1index = i + 1;
-        v2index = i + 2;
-      }
-      else if ( indexPtrUShort )
-      {
-        v0index = indexPtrUShort[i];
-        v1index = indexPtrUShort[i + 1];
-        v2index = indexPtrUShort[i + 2];
-      }
-      else if ( indexPtrUChar )
-      {
-        v0index = indexPtrUChar[i];
-        v1index = indexPtrUChar[i + 1];
-        v2index = indexPtrUChar[i + 2];
-      }
-      else if ( indexPtrUInt )
-      {
-        v0index = indexPtrUInt[i];
-        v1index = indexPtrUInt[i + 1];
-        v2index = indexPtrUInt[i + 2];
-      }
-      else
-        Q_ASSERT( false );
+      const uint v0index = indexAttr ? readIndex( i ) : static_cast<uint>( i );
+      const uint v1index = indexAttr ? readIndex( i + 1 ) : static_cast<uint>( i + 1 );
+      const uint v2index = indexAttr ? readIndex( i + 2 ) : static_cast<uint>( i + 2 );
+      if ( v0index >= positionAttr->count() || v1index >= positionAttr->count() || v2index >= positionAttr->count() )
+        continue;
 
-      const float *v0ptr = reinterpret_cast<const float *>( vertexPtr + v0index * vertexByteStride );
-      const float *v1ptr = reinterpret_cast<const float *>( vertexPtr + v1index * vertexByteStride );
-      const float *v2ptr = reinterpret_cast<const float *>( vertexPtr + v2index * vertexByteStride );
-
-      const QVector3D a( v0ptr[0], v0ptr[1], v0ptr[2] );
-      const QVector3D b( v1ptr[0], v1ptr[1], v1ptr[2] );
-      const QVector3D c( v2ptr[0], v2ptr[1], v2ptr[2] );
+      const QVector3D a = readVertex( v0index );
+      const QVector3D b = readVertex( v1index );
+      const QVector3D c = readVertex( v2index );
 
       // Currently the worldTransform only has vertical offset, so this could be optimized by applying the transform
       // to the ray and the resulting intersecting point instead of all triangles

@@ -15,6 +15,8 @@
 
 #include "qgspointcloud3dsymbol.h"
 
+#include <cmath>
+
 #include "qgs3dutils.h"
 #include "qgscolorramptexture.h"
 #include "qgscolorutils.h"
@@ -224,8 +226,11 @@ void QgsColorRampPointCloud3DSymbol::readXml( const QDomElement &elem, const Qgs
 
   readBaseXml( elem, context );
   mRenderingParameter = elem.attribute( "rendering-parameter", QString() );
-  mColorRampShaderMin = elem.attribute( u"color-ramp-shader-min"_s, u"0.0"_s ).toDouble();
-  mColorRampShaderMax = elem.attribute( u"color-ramp-shader-max"_s, u"1.0"_s ).toDouble();
+  const double colorRampShaderMin = elem.attribute( u"color-ramp-shader-min"_s, u"0.0"_s ).toDouble();
+  const double colorRampShaderMax = elem.attribute( u"color-ramp-shader-max"_s, u"1.0"_s ).toDouble();
+  // non-finite ramp bounds would yield NaN colors across the whole ramp
+  mColorRampShaderMin = std::isfinite( colorRampShaderMin ) ? colorRampShaderMin : 0.0;
+  mColorRampShaderMax = std::isfinite( colorRampShaderMax ) ? colorRampShaderMax : 1.0;
   mColorRampShader.readXml( elem );
 }
 
@@ -517,7 +522,8 @@ void QgsClassificationPointCloud3DSymbol::readXml( const QDomElement &elem, cons
       if ( catElem.tagName() == "category"_L1 )
       {
         const int value = catElem.attribute( u"value"_s ).toInt();
-        const double size = catElem.attribute( u"pointSize"_s, u"0"_s ).toDouble();
+        const double parsedSize = catElem.attribute( u"pointSize"_s, u"0"_s ).toDouble();
+        const double size = std::isfinite( parsedSize ) ? parsedSize : 0.0;
         const QString label = catElem.attribute( u"label"_s );
         const bool render = catElem.attribute( u"render"_s ) != "false"_L1;
         const QColor color = QgsColorUtils::colorFromString( catElem.attribute( u"color"_s ) );

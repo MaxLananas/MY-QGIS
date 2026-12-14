@@ -15,6 +15,9 @@
 
 #include "qgs3danimationsettings.h"
 
+#include <algorithm>
+#include <cmath>
+
 #include <QDomDocument>
 #include <QEasingCurve>
 #include <QString>
@@ -22,6 +25,37 @@
 using namespace Qt::StringLiterals;
 
 Qgs3DAnimationSettings::Qgs3DAnimationSettings() = default;
+
+namespace
+{
+  //! Drops non-finite keyframes and enforces the time ordering interpolate() relies on
+  void sanitizeAndSortKeyframes( Qgs3DAnimationSettings::Keyframes &keyframes )
+  {
+    keyframes.erase(
+      std::remove_if(
+        keyframes.begin(),
+        keyframes.end(),
+        []( const Qgs3DAnimationSettings::Keyframe &kf ) {
+          return !std::isfinite( kf.time )
+                 || !std::isfinite( kf.dist )
+                 || !std::isfinite( kf.pitch )
+                 || !std::isfinite( kf.yaw )
+                 || !std::isfinite( kf.point.x() )
+                 || !std::isfinite( kf.point.y() )
+                 || !std::isfinite( kf.point.z() );
+        }
+      ),
+      keyframes.end()
+    );
+    std::sort( keyframes.begin(), keyframes.end(), []( const Qgs3DAnimationSettings::Keyframe &a, const Qgs3DAnimationSettings::Keyframe &b ) { return a.time < b.time; } );
+  }
+} // namespace
+
+void Qgs3DAnimationSettings::setKeyframes( const Keyframes &keyframes )
+{
+  mKeyframes = keyframes;
+  sanitizeAndSortKeyframes( mKeyframes );
+}
 
 float Qgs3DAnimationSettings::duration() const
 {
@@ -33,7 +67,9 @@ Qgs3DAnimationSettings::Keyframe Qgs3DAnimationSettings::interpolate( float time
   if ( mKeyframes.isEmpty() )
     return Keyframe();
 
-  if ( time < mKeyframes.constFirst().time )
+  // written so that a non-finite time falls back to the first keyframe instead
+  // of falling through to the assertion below
+  if ( !( time >= mKeyframes.constFirst().time ) )
   {
     return mKeyframes.first();
   }
@@ -53,6 +89,8 @@ Qgs3DAnimationSettings::Keyframe Qgs3DAnimationSettings::interpolate( float time
       const Keyframe &k1 = mKeyframes.at( i + 1 );
       if ( time >= k0.time && time <= k1.time )
       {
+        if ( !( k1.time > k0.time ) )
+          return k0; // duplicate timestamps: nothing to interpolate, avoid dividing by zero
         const float ip = ( time - k0.time ) / ( k1.time - k0.time );
         const float eIp = mEasingCurve.valueForProgress( ip );
         const float eIip = 1.0f - eIp;
@@ -84,7 +122,8 @@ Qgs3DAnimationSettings::Keyframe Qgs3DAnimationSettings::interpolate( float time
 
 void Qgs3DAnimationSettings::readXml( const QDomElement &elem )
 {
-  mEasingCurve = QEasingCurve( ( QEasingCurve::Type ) elem.attribute( u"interpolation"_s, u"0"_s ).toInt() );
+  const int interpolationType = elem.attribute( u"interpolation"_s, u"0"_s ).toInt();
+  mEasingCurve = QEasingCurve( interpolationType >= QEasingCurve::Linear && interpolationType < QEasingCurve::NCurveTypes ? static_cast<QEasingCurve::Type>( interpolationType ) : QEasingCurve::Linear );
 
   mKeyframes.clear();
 
@@ -101,6 +140,11 @@ void Qgs3DAnimationSettings::readXml( const QDomElement &elem )
     mKeyframes.append( kf );
     elemKeyframe = elemKeyframe.nextSiblingElement( u"keyframe"_s );
   }
+
+  // drop keyframes carrying non-finite values (e.g. hand-edited project files)
+  // and restore the time ordering that interpolate() relies on, whatever order
+  // the elements appeared in the document
+  sanitizeAndSortKeyframes( mKeyframes );
 }
 
 QDomElement Qgs3DAnimationSettings::writeXml( QDomDocument &doc ) const

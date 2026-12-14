@@ -133,7 +133,6 @@ void QgsChunkedEntity::handleSceneUpdate( const SceneContext &sceneContext )
   QSet<QgsChunkNode *> activeBefore = qgis::listToSet( mActiveNodes );
   mActiveNodes.clear();
   mFrustumCulled = 0;
-  mCurrentTime = QTime::currentTime();
 
   update( mRootNode.get(), sceneContext );
 
@@ -531,7 +530,7 @@ void QgsChunkedEntity::update( QgsChunkNode *root, const SceneContext &sceneCont
         // Logic of the replace strategy:
         // - if we have all children loaded, we use them instead of the parent node
         // - if we do not have all children loaded, we request to load them and keep using the parent for the time being
-        if ( node->allChildChunksResident( mCurrentTime ) )
+        if ( node->allChildChunksResident() )
         {
           QgsChunkNode *const *children = node->children();
           for ( int i = 0; i < node->childCount(); ++i )

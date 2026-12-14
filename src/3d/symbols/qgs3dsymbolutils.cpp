@@ -15,6 +15,8 @@
 
 #include "qgs3dsymbolutils.h"
 
+#include <cmath>
+
 #include "qgs3dsymbolregistry.h"
 #include "qgsabstract3dsymbol.h"
 #include "qgsabstractmaterialsettings.h"
@@ -46,8 +48,13 @@
 
 using namespace Qt::StringLiterals;
 
-double convert2DSizeTo3DSceneUnits( double size, Qgis::RenderUnit unit, Qgis::DistanceUnit units2D, Qgis::DistanceUnit units3D )
+double Qgs3DSymbolUtils::convert2DSizeTo3DSceneUnits( double size, Qgis::RenderUnit unit, Qgis::DistanceUnit units2D, Qgis::DistanceUnit units3D )
 {
+  if ( !std::isfinite( size ) )
+  {
+    return 0;
+  }
+
   if ( size <= 0 )
   {
     return size;
@@ -112,7 +119,7 @@ QColor Qgs3DSymbolUtils::vectorSymbolAverageColor( const QgsAbstract3DSymbol *sy
 
 QIcon Qgs3DSymbolUtils::vectorSymbolPreviewIcon( const QgsAbstract3DSymbol *symbol, const QSize &size, const QgsScreenProperties &screen, int padding )
 {
-  if ( !symbol || ( symbol->type() != "line"_L1 && symbol->type() == "point"_L1 && symbol->type() == "polygon"_L1 ) )
+  if ( !symbol || ( symbol->type() != "line"_L1 && symbol->type() != "point"_L1 && symbol->type() != "polygon"_L1 ) )
   {
     QgsDebugError( u"A vector symbol is expected by the Qgs3DSymbolUtils::vectorSymbolPreviewIcon function"_s );
     return QIcon();
@@ -307,7 +314,7 @@ bool Qgs3DSymbolUtils::copyVectorSymbolMaterial( const QgsAbstract3DSymbol *from
 {
   bool copied = false;
 
-  if ( fromSymbol && toSymbol )
+  if ( fromSymbol && toSymbol && fromSymbol->materialSettings() )
   {
     toSymbol->setMaterialSettings( fromSymbol->materialSettings()->clone() );
     copied = true;
@@ -333,6 +340,10 @@ std::unique_ptr<QgsAbstract3DSymbol> Qgs3DSymbolUtils::create3DSymbolFrom2D( con
   const Qgis::DistanceUnit units3D = crs3D.isGeographic() ? Qgis::DistanceUnit::Meters : crs3D.mapUnits();
 
   std::unique_ptr<QgsAbstract3DSymbol> symbol3D = QgsApplication::symbol3DRegistry()->defaultSymbolForGeometryType( vLayer->geometryType() );
+  if ( !symbol3D )
+  {
+    return nullptr;
+  }
   symbol3D->setDefaultPropertiesFromLayer( vLayer );
 
   // set the main color
@@ -406,26 +417,28 @@ std::unique_ptr<QgsAbstract3DSymbol> Qgs3DSymbolUtils::create3DSymbolFrom2D( con
   }
 
   // handle opacity
-  QgsAbstractMaterialSettings *materialSettings = symbol3D->materialSettings();
-  if ( materialSettings->type() == "phong"_L1 )
+  if ( QgsAbstractMaterialSettings *materialSettings = symbol3D->materialSettings() )
   {
-    QgsPhongMaterialSettings *phongSettings = qgis::down_cast<QgsPhongMaterialSettings *>( materialSettings );
-    phongSettings->setOpacity( symbol2D->opacity() );
-  }
-  else if ( materialSettings->type() == "phongtextured"_L1 )
-  {
-    QgsPhongTexturedMaterialSettings *phongTexturedSettings = qgis::down_cast<QgsPhongTexturedMaterialSettings *>( materialSettings );
-    phongTexturedSettings->setOpacity( symbol2D->opacity() );
-  }
-  else if ( materialSettings->type() == "metalroughtextured"_L1 )
-  {
-    QgsMetalRoughTexturedMaterialSettings *metalTexturedSettings = qgis::down_cast<QgsMetalRoughTexturedMaterialSettings *>( materialSettings );
-    metalTexturedSettings->setOpacity( symbol2D->opacity() );
-  }
-  else if ( materialSettings->type() == "metalrough"_L1 )
-  {
-    QgsMetalRoughMaterialSettings *metalSettings = qgis::down_cast<QgsMetalRoughMaterialSettings *>( materialSettings );
-    metalSettings->setOpacity( symbol2D->opacity() );
+    if ( materialSettings->type() == "phong"_L1 )
+    {
+      QgsPhongMaterialSettings *phongSettings = qgis::down_cast<QgsPhongMaterialSettings *>( materialSettings );
+      phongSettings->setOpacity( symbol2D->opacity() );
+    }
+    else if ( materialSettings->type() == "phongtextured"_L1 )
+    {
+      QgsPhongTexturedMaterialSettings *phongTexturedSettings = qgis::down_cast<QgsPhongTexturedMaterialSettings *>( materialSettings );
+      phongTexturedSettings->setOpacity( symbol2D->opacity() );
+    }
+    else if ( materialSettings->type() == "metalroughtextured"_L1 )
+    {
+      QgsMetalRoughTexturedMaterialSettings *metalTexturedSettings = qgis::down_cast<QgsMetalRoughTexturedMaterialSettings *>( materialSettings );
+      metalTexturedSettings->setOpacity( symbol2D->opacity() );
+    }
+    else if ( materialSettings->type() == "metalrough"_L1 )
+    {
+      QgsMetalRoughMaterialSettings *metalSettings = qgis::down_cast<QgsMetalRoughMaterialSettings *>( materialSettings );
+      metalSettings->setOpacity( symbol2D->opacity() );
+    }
   }
 
   return symbol3D;

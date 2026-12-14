@@ -15,6 +15,8 @@
 
 #include "qgsambientocclusionsettings.h"
 
+#include <cmath>
+
 #include "qgsreadwritecontext.h"
 
 #include <QDomDocument>
@@ -44,9 +46,17 @@ QgsAmbientOcclusionSettings &QgsAmbientOcclusionSettings::operator=( QgsAmbientO
 void QgsAmbientOcclusionSettings::readXml( const QDomElement &element, const QgsReadWriteContext &context )
 {
   mEnabled = element.attribute( u"enabled"_s, u"0"_s ).toInt();
-  mIntensity = element.attribute( u"intensity"_s, u"0.5"_s ).toFloat();
-  mRadius = element.attribute( u"radius"_s, u"25"_s ).toFloat();
-  mThreshold = element.attribute( u"threshold"_s, u"0.5"_s ).toFloat();
+
+  // non-finite values would poison the SSAO shader uniforms, so fall back to
+  // the documented defaults instead
+  const float intensity = element.attribute( u"intensity"_s, u"0.5"_s ).toFloat();
+  mIntensity = ( std::isfinite( intensity ) && intensity >= 0.0f ) ? intensity : 0.5f;
+
+  const float radius = element.attribute( u"radius"_s, u"25"_s ).toFloat();
+  mRadius = ( std::isfinite( radius ) && radius > 0.0f ) ? radius : 25.0f;
+
+  const float threshold = element.attribute( u"threshold"_s, u"0.5"_s ).toFloat();
+  mThreshold = ( std::isfinite( threshold ) && threshold >= 0.0f ) ? threshold : 0.5f;
 
   Q_UNUSED( context );
 }

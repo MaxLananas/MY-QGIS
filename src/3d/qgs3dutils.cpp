@@ -15,6 +15,9 @@
 
 #include "qgs3dutils.h"
 
+#include <cmath>
+#include <limits>
+
 #include "qgs3d.h"
 #include "qgs3dmapcanvas.h"
 #include "qgs3dmapscene.h"
@@ -217,15 +220,24 @@ bool Qgs3DUtils::exportAnimation(
   }
 
   const float duration = animationSettings.duration(); //in seconds
-  if ( duration <= 0 )
+  if ( !std::isfinite( duration ) || duration <= 0 )
   {
     error = QObject::tr( "Unable to export 3D animation (invalid duration)." );
     return false;
   }
 
+  if ( framesPerSecond <= 0 )
+  {
+    error = QObject::tr( "Unable to export 3D animation (invalid frame rate)." );
+    return false;
+  }
+
   float time = 0;
   int frameNo = 0;
-  const int totalFrames = static_cast<int>( duration * framesPerSecond );
+  // compute the frame count in double precision and clamp it so that a very
+  // long animation cannot overflow the integer conversion
+  const double totalFramesExact = static_cast<double>( duration ) * framesPerSecond;
+  const int totalFrames = totalFramesExact >= static_cast<double>( std::numeric_limits<int>::max() ) ? std::numeric_limits<int>::max() : static_cast<int>( totalFramesExact );
 
   if ( fileNameTemplate.isEmpty() )
   {
@@ -271,7 +283,7 @@ bool Qgs3DUtils::exportAnimation(
         error = QObject::tr( "Export canceled" );
         return false;
       }
-      feedback->setProgress( frameNo / static_cast<double>( totalFrames ) * 100 );
+      feedback->setProgress( frameNo / static_cast<double>( std::max( 1, totalFrames ) ) * 100 );
     }
     ++frameNo;
 
@@ -804,6 +816,11 @@ QgsPhongMaterialSettings Qgs3DUtils::phongMaterialFromQt3DComponent( Qt3DExtras:
 
 QgsRay3D Qgs3DUtils::rayFromScreenPoint( const QPoint &point, const QSize &windowSize, Qt3DRender::QCamera *camera )
 {
+  // an empty window size would divide by zero in the NDC computation below —
+  // fall back to a ray along the camera view direction
+  if ( windowSize.isEmpty() )
+    return QgsRay3D( camera->position(), camera->viewVector().normalized() );
+
   const QVector3D deviceCoords( point.x(), point.y(), 0.0 );
   // normalized device coordinates
   const QVector3D normDeviceCoords( 2.0 * deviceCoords.x() / windowSize.width() - 1.0f, 1.0f - 2.0 * deviceCoords.y() / windowSize.height(), camera->nearPlane() );
@@ -847,6 +864,11 @@ QgsRay3D Qgs3DUtils::rayFromScreenPoint( const QPoint &point, const QSize &windo
 
 QVector3D Qgs3DUtils::screenPointToWorldPos( const QPoint &screenPoint, double depth, const QSize &screenSize, Qt3DRender::QCamera *camera )
 {
+  // an empty screen size (window not yet exposed) would divide by zero and
+  // poison the camera math with NaN/inf — return a safe zero vector instead
+  if ( screenSize.isEmpty() )
+    return QVector3D();
+
   // Transform pixel coordinates and [0.0, 1.0]-range sampled depth to [-1.0, 1.0]
   // normalised device coordinates used by projection matrix.
   QVector3D screenPointNdc {
@@ -978,6 +1000,12 @@ float Qgs3DUtils::screenSpaceError( float epsilon, float distance, int screenSiz
    *       \|/    angle = field of view
    *       camera
    */
+  // camera exactly at the object: the divisor would be zero and the NaN/inf
+  // result would poison the chunk scheduler (NaN comparisons are always
+  // false) — treat it as maximum error so the chunk gets refined urgently
+  if ( distance <= 0.0f )
+    return std::numeric_limits<float>::max();
+
   float phi = epsilon * static_cast<float>( screenSize ) / static_cast<float>( 2 * distance * tan( fov * M_PI / ( 2 * 180 ) ) );
   return phi;
 }

@@ -15,6 +15,8 @@
 
 #include "qgs3dmapsettings.h"
 
+#include <cmath>
+
 #include "qgs3d.h"
 #include "qgs3drendercontext.h"
 #include "qgs3dterrainregistry.h"
@@ -119,37 +121,42 @@ void Qgs3DMapSettings::readXml( const QDomElement &elem, const QgsReadWriteConte
   QgsProjectDirtyBlocker blocker( QgsProject::instance() );
   QDomElement elemOrigin = elem.firstChildElement( u"origin"_s );
   // clang-format off
-  mOrigin = QgsVector3D(
-    elemOrigin.attribute( u"x"_s ).toDouble(),
-    elemOrigin.attribute( u"y"_s ).toDouble(),
-    elemOrigin.attribute( u"z"_s ).toDouble()
-  );
+  const double originX = elemOrigin.attribute( u"x"_s ).toDouble();
+  const double originY = elemOrigin.attribute( u"y"_s ).toDouble();
+  const double originZ = elemOrigin.attribute( u"z"_s ).toDouble();
   // clang-format on
+  // a non-finite origin would propagate NaN into every world-space
+  // computation, so fall back to the default origin instead
+  mOrigin = ( std::isfinite( originX ) && std::isfinite( originY ) && std::isfinite( originZ ) ) ? QgsVector3D( originX, originY, originZ ) : QgsVector3D();
 
   QDomElement elemExtent = elem.firstChildElement( u"extent"_s );
-  if ( !elemExtent.isNull() )
+  // clang-format off
+  const double xMin = elemExtent.attribute( u"xMin"_s ).toDouble();
+  const double yMin = elemExtent.attribute( u"yMin"_s ).toDouble();
+  const double xMax = elemExtent.attribute( u"xMax"_s ).toDouble();
+  const double yMax = elemExtent.attribute( u"yMax"_s ).toDouble();
+  // clang-format on
+  if ( !elemExtent.isNull() && std::isfinite( xMin ) && std::isfinite( yMin ) && std::isfinite( xMax ) && std::isfinite( yMax ) )
   {
-    // clang-format off
-    mExtent = QgsRectangle(
-      elemExtent.attribute( u"xMin"_s ).toDouble(),
-      elemExtent.attribute( u"yMin"_s ).toDouble(),
-      elemExtent.attribute( u"xMax"_s ).toDouble(),
-      elemExtent.attribute( u"yMax"_s ).toDouble()
-    );
-    // clang-format on
-
+    mExtent = QgsRectangle( xMin, yMin, xMax, yMax );
     mShowExtentIn2DView = elemExtent.attribute( u"showIn2dView"_s, u"0"_s ).toInt();
   }
   else
   {
+    // missing or non-finite extents fall back to the project-wide extent
     mExtent = QgsProject::instance()->viewSettings()->fullExtent();
   }
 
   QDomElement elemCamera = elem.firstChildElement( u"camera"_s );
   if ( !elemCamera.isNull() )
   {
-    mFieldOfView = elemCamera.attribute( u"field-of-view"_s, u"45"_s ).toDouble();
-    mProjectionType = static_cast<Qgis::Map3DProjectionType>( elemCamera.attribute( u"projection-type"_s, u"1"_s ).toInt() );
+    // guard the camera parameters: a non-finite or out-of-range value would
+    // produce a degenerate projection matrix or an unusable navigation speed
+    const double fieldOfView = elemCamera.attribute( u"field-of-view"_s, u"45"_s ).toDouble();
+    mFieldOfView = ( std::isfinite( fieldOfView ) && fieldOfView > 0.0 && fieldOfView < 180.0 ) ? fieldOfView : 45.0;
+
+    const int projectionType = elemCamera.attribute( u"projection-type"_s, u"1"_s ).toInt();
+    mProjectionType = projectionType == 0 ? Qgis::Map3DProjectionType::Orthographic : Qgis::Map3DProjectionType::Perspective;
     QString cameraNavigationMode = elemCamera.attribute( u"camera-navigation-mode"_s, u"basic-navigation"_s );
     if ( cameraNavigationMode == "terrain-based-navigation"_L1 )
       mCameraNavigationMode = Qgis::NavigationMode::TerrainBased;
@@ -157,7 +164,8 @@ void Qgs3DMapSettings::readXml( const QDomElement &elem, const QgsReadWriteConte
       mCameraNavigationMode = Qgis::NavigationMode::Walk;
     else if ( cameraNavigationMode == "globe-terrain-based-navigation"_L1 )
       mCameraNavigationMode = Qgis::NavigationMode::GlobeTerrainBased;
-    mCameraMovementSpeed = elemCamera.attribute( u"camera-movement-speed"_s, u"5.0"_s ).toDouble();
+    const double cameraMovementSpeed = elemCamera.attribute( u"camera-movement-speed"_s, u"5.0"_s ).toDouble();
+    mCameraMovementSpeed = ( std::isfinite( cameraMovementSpeed ) && cameraMovementSpeed > 0.0 ) ? cameraMovementSpeed : 5.0;
   }
 
   QDomElement elemColor = elem.firstChildElement( u"color"_s );
@@ -292,7 +300,8 @@ void Qgs3DMapSettings::readXml( const QDomElement &elem, const QgsReadWriteConte
 
   QDomElement elemEyeDomeLighting = elem.firstChildElement( u"eye-dome-lighting"_s );
   mEyeDomeLightingEnabled = elemEyeDomeLighting.attribute( "enabled", u"0"_s ).toInt();
-  mEyeDomeLightingStrength = elemEyeDomeLighting.attribute( "eye-dome-lighting-strength", u"1000.0"_s ).toDouble();
+  const double eyeDomeLightingStrength = elemEyeDomeLighting.attribute( "eye-dome-lighting-strength", u"1000.0"_s ).toDouble();
+  mEyeDomeLightingStrength = ( std::isfinite( eyeDomeLightingStrength ) && eyeDomeLightingStrength >= 0.0 ) ? eyeDomeLightingStrength : 1000.0;
   mEyeDomeLightingDistance = elemEyeDomeLighting.attribute( "eye-dome-lighting-distance", u"1"_s ).toInt();
 
   QDomElement elemNavigationSync = elem.firstChildElement( u"navigation-sync"_s );
@@ -303,7 +312,8 @@ void Qgs3DMapSettings::readXml( const QDomElement &elem, const QgsReadWriteConte
 
   mDebugDepthMapEnabled = elemDebugSettings.attribute( u"depthmap-enabled"_s, u"0"_s ).toInt();
   mDebugDepthMapCorner = static_cast<Qt::Corner>( elemDebugSettings.attribute( u"depthmap-corner"_s, u"1"_s ).toInt() );
-  mDebugDepthMapSize = elemDebugSettings.attribute( u"depthmap-size"_s, u"0.2"_s ).toDouble();
+  const double debugDepthMapSize = elemDebugSettings.attribute( u"depthmap-size"_s, u"0.2"_s ).toDouble();
+  mDebugDepthMapSize = ( std::isfinite( debugDepthMapSize ) && debugDepthMapSize > 0.0 ) ? debugDepthMapSize : 0.2;
 
   QDomElement elemDebug = elem.firstChildElement( u"debug"_s );
   mDebugFlags = qgsFlagKeysToValue( elemDebug.attribute( u"flags"_s ), Qgis::Map3DDebugFlags() );

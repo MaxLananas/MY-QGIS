@@ -22,14 +22,16 @@
     in the symbology_ng_style.xml to the database table entries.
 """
 
+import argparse
 import sqlite3
+from contextlib import closing
+from pathlib import Path
 from xml.dom.minidom import parse, parseString
 
-xmlfile = "../resources/symbology-style.xml"
-dbfile = "../resources/symbology-style.db"
+RESOURCES = Path(__file__).resolve().parents[1] / "resources"
 
 _symbol = (
-    "CREATE TABLE symbol("
+    "CREATE TABLE IF NOT EXISTS symbol("
     "id INTEGER PRIMARY KEY,"
     "name TEXT UNIQUE,"
     "xml TEXT,"
@@ -37,73 +39,99 @@ _symbol = (
 )
 
 _colorramp = (
-    "CREATE TABLE colorramp("
+    "CREATE TABLE IF NOT EXISTS colorramp("
     "id INTEGER PRIMARY KEY,"
     "name TEXT UNIQUE,"
     "xml TEXT,"
     "favorite INTEGER)"
 )
 
-_tag = "CREATE TABLE tag(id INTEGER PRIMARY KEY,name TEXT)"
-
-_tagmap = "CREATE TABLE tagmap(tag_id INTEGER NOT NULL,symbol_id INTEGER)"
-
-_ctagmap = "CREATE TABLE ctagmap(tag_id INTEGER NOT NULL,colorramp_id INTEGER)"
-
-_smartgroup = "CREATE TABLE smartgroup(id INTEGER PRIMARY KEY,name TEXT,xml TEXT)"
-
+_tag = "CREATE TABLE IF NOT EXISTS tag(id INTEGER PRIMARY KEY,name TEXT)"
+_tagmap = "CREATE TABLE IF NOT EXISTS tagmap(tag_id INTEGER NOT NULL,symbol_id INTEGER)"
+_ctagmap = (
+    "CREATE TABLE IF NOT EXISTS ctagmap(tag_id INTEGER NOT NULL,colorramp_id INTEGER)"
+)
+_smartgroup = (
+    "CREATE TABLE IF NOT EXISTS smartgroup(id INTEGER PRIMARY KEY,name TEXT,xml TEXT)"
+)
 create_tables = [_symbol, _colorramp, _tag, _tagmap, _ctagmap, _smartgroup]
 
-# Create the DB with required Schema
-conn = sqlite3.connect(dbfile)
-c = conn.cursor()
-print("Creating tables in the Database\n")
-for table in create_tables:
-    try:
-        c.execute(table)
-        print(table)
-    except sqlite3.OperationalError as e:
-        pass
-    conn.commit()
 
-# parse the XML file &  write symbol into DB
-dom = parse(xmlfile)
-symbols = dom.getElementsByTagName("symbol")
-for symbol in symbols:
-    symbol_name = symbol.getAttribute("name")
-    symbol_favorite = symbol.getAttribute("favorite")
-    if not symbol_favorite:
-        symbol_favorite = 0
+def convert_style(xmlfile, dbfile):
+    """Import a style atomically, preserving nested symbols and ramp favorites."""
+    # Parse before opening the output, so malformed input cannot create a database.
+    with parse(str(xmlfile)) as dom, closing(sqlite3.connect(dbfile)) as conn:
+        with conn:
+            # sqlite3 does not start transactions for DDL automatically.
+            conn.execute("BEGIN")
+            for statement in create_tables:
+                conn.execute(statement)
 
-    if "@" in symbol_name:
-        parts = symbol_name.split("@")
-        parent_name = parts[1]
-        layerno = int(parts[2])
-        c.execute("SELECT xml FROM symbol WHERE name=(?)", (parent_name,))
-        symdom = parseString(c.fetchone()[0]).getElementsByTagName("symbol")[0]
-        symdom.getElementsByTagName("layer")[layerno].appendChild(symbol)
-        c.execute("UPDATE symbol SET xml=? WHERE name=?", (symdom.toxml(), parent_name))
-    else:
-        c.execute(
-            "INSERT INTO symbol VALUES (?,?,?,?)",
-            (None, symbol_name, symbol.toxml(), symbol_favorite),
-        )
-conn.commit()
+            legacy_symbols = []
+            for symbol in dom.getElementsByTagName("symbol"):
+                # Nested symbols are already serialized inside their parent. Only
+                # old, flattened @parent@layer entries need attaching separately.
+                if symbol.parentNode.tagName != "symbols":
+                    continue
+                name = symbol.getAttribute("name")
+                if name.startswith("@"):
+                    legacy_symbols.append(symbol)
+                    continue
+                conn.execute(
+                    "INSERT INTO symbol (name, xml, favorite) VALUES (?, ?, ?)",
+                    (name, symbol.toxml(), int(symbol.getAttribute("favorite") or "0")),
+                )
+
+            for symbol in legacy_symbols:
+                name = symbol.getAttribute("name")
+                parent_name, layer_number = name[1:].rsplit("@", 1)
+                row = conn.execute(
+                    "SELECT xml FROM symbol WHERE name=?", (parent_name,)
+                ).fetchone()
+                if row is None:
+                    raise ValueError(f"Unknown parent symbol for {name!r}")
+                with parseString(row[0]) as parent_dom:
+                    parent = parent_dom.documentElement
+                    layers = [
+                        node
+                        for node in parent.childNodes
+                        if getattr(node, "tagName", None) == "layer"
+                    ]
+                    index = int(layer_number)
+                    if index < 0 or index >= len(layers):
+                        raise ValueError(f"Invalid layer index for {name!r}")
+                    layers[index].appendChild(parent_dom.importNode(symbol, deep=True))
+                    conn.execute(
+                        "UPDATE symbol SET xml=? WHERE name=?",
+                        (parent.toxml(), parent_name),
+                    )
+
+            for ramp in dom.getElementsByTagName("colorramp"):
+                if ramp.parentNode.tagName != "colorramps":
+                    continue
+                conn.execute(
+                    "INSERT INTO colorramp (name, xml, favorite) VALUES (?, ?, ?)",
+                    (
+                        ramp.getAttribute("name"),
+                        ramp.toxml(),
+                        int(ramp.getAttribute("favorite") or "0"),
+                    ),
+                )
 
 
-# ColorRamps
-colorramps = dom.getElementsByTagName("colorramp")
-for ramp in colorramps:
-    ramp_name = ramp.getAttribute("name")
-    symbol_favorite = symbol.getAttribute("favorite")
-    if not symbol_favorite:
-        symbol_favorite = 0
-
-    c.execute(
-        "INSERT INTO colorramp VALUES (?,?,?,?)",
-        (None, ramp_name, ramp.toxml(), symbol_favorite),
+def main():
+    parser = argparse.ArgumentParser(
+        description="Convert a QGIS style XML to a SQLite style database."
     )
-conn.commit()
+    parser.add_argument(
+        "xmlfile", nargs="?", type=Path, default=RESOURCES / "symbology-style.xml"
+    )
+    parser.add_argument(
+        "dbfile", nargs="?", type=Path, default=RESOURCES / "symbology-style.db"
+    )
+    args = parser.parse_args()
+    convert_style(args.xmlfile, args.dbfile)
 
-# Finally close the sqlite cursor
-c.close()
+
+if __name__ == "__main__":
+    main()

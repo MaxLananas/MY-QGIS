@@ -17,6 +17,7 @@
 
 #include <QUrl>
 #include <QVector2D>
+#include <Qt3DRender/QLayer>
 #include <Qt3DRender/QMaterial>
 #include <Qt3DRender/QParameter>
 #include <Qt3DRender/QShaderProgram>

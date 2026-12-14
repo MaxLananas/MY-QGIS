@@ -16,6 +16,8 @@
 #ifndef QGSDEMTERRAINGENERATOR_H
 #define QGSDEMTERRAINGENERATOR_H
 
+#include <algorithm>
+
 #include "qgis_3d.h"
 #include "qgscoordinatetransformcontext.h"
 #include "qgsrasterlayer.h"
@@ -57,7 +59,9 @@ class _3D_EXPORT QgsDemTerrainGenerator : public QgsTerrainGenerator
     //! Sets resolution of the generator (how many elevation samples on one side of a terrain tile)
     void setResolution( int resolution )
     {
-      mResolution = resolution;
+      // the tile plane geometry needs at least two samples per side, otherwise
+      // the grid spacing divides by zero and the tile vertices become infinite
+      mResolution = std::max( resolution, 2 );
       updateGenerator();
     }
     //! Returns resolution of the generator (how many elevation samples on one side of a terrain tile)

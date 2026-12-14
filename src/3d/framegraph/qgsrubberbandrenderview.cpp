@@ -15,6 +15,7 @@
 
 #include "qgsrubberbandrenderview.h"
 
+#include <Qt3DCore/QEntity>
 #include <Qt3DRender/QBlendEquation>
 #include <Qt3DRender/QBlendEquationArguments>
 #include <Qt3DRender/QCamera>
@@ -23,6 +24,7 @@
 #include <Qt3DRender/QLayer>
 #include <Qt3DRender/QLayerFilter>
 #include <Qt3DRender/QRenderStateSet>
+#include <Qt3DRender/QRenderTarget>
 #include <Qt3DRender/QRenderTargetSelector>
 #include <Qt3DRender/qsubtreeenabler.h>
 

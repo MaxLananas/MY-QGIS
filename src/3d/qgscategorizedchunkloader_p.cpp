@@ -151,6 +151,11 @@ QFuture<QgsChunkLoaderResult> QgsCategorizedChunkLoader::loadChunk( QgsChunkNode
 
     const QVariant value = category.value();
     std::unique_ptr<QgsFeature3DHandler> handler( QgsApplication::symbol3DRegistry()->createHandlerForSymbol( mLayer, category.symbol() ) );
+    if ( !handler )
+    {
+      // a category without a usable symbol contributes no geometry
+      continue;
+    }
     ctx.handlers.push_back( std::move( handler ) );
     QgsFeature3DHandler *handlerPtr = ctx.handlers.back().get();
     if ( value.userType() == QMetaType::Type::QVariantList )
